@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>annotate4j</groupId>
+    <artifactId>annotate4j-classfile-manipulator</artifactId>
+    <version>1.0</version>
+    <packaging>jar</packaging>
+
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>annotate4j</groupId>
+            <artifactId>annotate4j-classfile</artifactId>
+            <version>1.0</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.testng</groupId>
+            <artifactId>testng</artifactId>
+            <version>7.9.0</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The shared fixtures and the corpus (Corpus, ClassFileFixtures, JarFixtures,
+            SharedPoolFixtures, LoaderWarnings and the committed classfile resources)
+            live in the nested testkit/ project of annotate4j-classfile, built and
+            installed separately so the reactor has no cycle (testkit compiles against
+            annotate4j-classfile).
+        -->
+        <dependency>
+            <groupId>annotate4j</groupId>
+            <artifactId>annotate4j-classfile-testkit</artifactId>
+            <version>1.0</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!--
+            The class file corpus of plan task 4.1: real class files of the versions the
+            running JDK can not compile. Every jar is read as bytes only (the tests open it
+            as a zip); its classes are never loaded, so the test scope is only a way to
+            pin the artifacts. All are Apache-2.0; single-version unless the line says multi-release:
+              lucene-core 2.9.4      48.0 - assert (the $assertionsDisabled idiom)
+              guava r07              49.0 - every Java 5 feature: Signature, annotations,
+                                            enums, varargs, bridge methods, EnclosingMethod
+              jsr305 3.0.2           49.0 - annotation types with AnnotationDefault
+              commons-lang3 3.4      50.0 - StackMapTable
+              kotlin-stdlib 1.0.7    50.0 - SourceDebugExtension, all seven stack map
+                                            frame kinds, all nine verification types,
+                                            RuntimeInvisibleParameterAnnotations and one
+                                            CONSTANT_Utf8 of 61116 bytes
+              jackson-core 2.18.3    multi-release: 52.0 root, versions/9 (53.0),
+                                     versions/11 (55.0), versions/17 (61.0),
+                                     versions/21 (65.0), versions/22 (66.0)
+              snakeyaml 2.3          multi-release: 51.0 root, versions/9 (53.0)
+        -->
+        <dependency>
+            <groupId>org.apache.lucene</groupId>
+            <artifactId>lucene-core</artifactId>
+            <version>2.9.4</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.google.guava</groupId>
+            <artifactId>guava</artifactId>
+            <version>r07</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.google.code.findbugs</groupId>
+            <artifactId>jsr305</artifactId>
+            <version>3.0.2</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+            <version>3.4</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-stdlib</artifactId>
+            <version>1.0.7</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>2.18.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.yaml</groupId>
+            <artifactId>snakeyaml</artifactId>
+            <version>2.3</version>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
+                <configuration>
+                    <!-- The test classes of the manipulator suite run concurrently: the heavy
+                         corpus walks (the class space, linker, pool editor and renaming oracles
+                         over the jars of the corpus) share the cores of the machine well.
+                         The corpus caches are built once per JVM and are synchronized for this
+                         (Corpus.files() and the files() of every source; LinkerSpaces caches
+                         spaces for the read-only linker tests, and a test that mutates models
+                         builds its own space). -->
+                    <parallel>classes</parallel>
+                    <threadCount>4</threadCount>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
