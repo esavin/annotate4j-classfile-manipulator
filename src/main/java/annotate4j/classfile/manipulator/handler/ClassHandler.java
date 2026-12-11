@@ -1,8 +1,8 @@
-package annotate4j.classfile.handler;
+package annotate4j.classfile.manipulator.handler;
 
 import annotate4j.classfile.loader.EntrySizeSupportLoader;
 import annotate4j.classfile.structure.ClassFile;
-import annotate4j.classfile.worker.PrintMethodSignatureWorker;
+import annotate4j.classfile.manipulator.worker.PrintMethodSignatureWorker;
 import annotate4j.core.DumpBuilder;
 import annotate4j.core.Loader;
 import annotate4j.classfile.dump.EntrySizeDumpBuilder;

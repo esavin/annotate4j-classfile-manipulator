@@ -1,4 +1,4 @@
-package annotate4j.classfile.handler;
+package annotate4j.classfile.manipulator.handler;
 
 import annotate4j.classfile.ClassFileFixtures;
 import annotate4j.classfile.JarFixtures;

@@ -1,4 +1,4 @@
-package annotate4j.classfile.handler;
+package annotate4j.classfile.manipulator.handler;
 
 import java.util.ArrayList;
 import java.util.List;

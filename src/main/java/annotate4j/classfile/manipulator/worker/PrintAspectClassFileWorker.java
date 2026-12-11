@@ -1,4 +1,4 @@
-package annotate4j.classfile.worker;
+package annotate4j.classfile.manipulator.worker;
 
 import annotate4j.classfile.structure.ClassFile;
 import annotate4j.classfile.structure.annotation.Annotation;

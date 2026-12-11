@@ -1,14 +1,14 @@
-package annotate4j.classfile.worker;
+package annotate4j.classfile.manipulator.worker;
 
 import annotate4j.classfile.structure.ClassFile;
 
 /**
  * @author Eugene Savin
  */
-public class ThisClassIndexWorker extends ClassIndexWorker{
+public class SuperClassIndexWorker extends ClassIndexWorker{
 
     @Override
     public Short getClassIndex(ClassFile classFile) {
-        return classFile.getThisClassIndex();
+        return classFile.getSuperClassIndex();
     }
 }

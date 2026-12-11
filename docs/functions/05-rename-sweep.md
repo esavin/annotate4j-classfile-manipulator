@@ -169,12 +169,12 @@ the written jar of every run that failed, so a failure can be replayed outside t
 - [Test Corpus](../design/02-test-corpus.md) - the seven artifacts a full run expects, and the oracles of a class renaming
 
 ### Source Files
-- src/main/java/annotate4j/classfile/handler/RenameSweep.java - the tool: the command line, the two modes, the failure kinds, the summary
+- src/main/java/annotate4j/classfile/manipulator/handler/RenameSweep.java - the tool: the command line, the two modes, the failure kinds, the summary
 - src/main/java/annotate4j/classfile/manipulator/rename/Renamer.java - the mechanism the mode `classes` drives: the requests, `check()`, `apply()`
 - src/main/java/annotate4j/classfile/manipulator/rename/RenameOracles.java - the oracles the mode `classes` asks of the jar written
-- src/main/java/annotate4j/classfile/handler/ProblemKinds.java - the failures grouped by kind with their examples
+- src/main/java/annotate4j/classfile/manipulator/handler/ProblemKinds.java - the failures grouped by kind with their examples
 - src/main/java/annotate4j/classfile/handler/ImageSweep.java - the classification of an exception chain the failure kinds reuse
-- src/test/java/annotate4j/classfile/handler/RenameSweepTest.java - TestNG test: a sound jar, a jar built from a changed model, the comparison, every failure, a bad command line; the mode `classes` on a sound jar, a class diagnosed and rejected, an oracle that turns the exit code through the hook of the tests
+- src/test/java/annotate4j/classfile/manipulator/handler/RenameSweepTest.java - TestNG test: a sound jar, a jar built from a changed model, the comparison, every failure, a bad command line; the mode `classes` on a sound jar, a class diagnosed and rejected, an oracle that turns the exit code through the hook of the tests
 - src/test/java/annotate4j/classfile/tests/corpus/RenameSweepCorpusTest.java - TestNG test over the corpus: `RESULT: OK` of both modes on every artifact
 
 ### Related Functions
@@ -264,4 +264,4 @@ full.jar: p/High is left as it is: [E-POOL-OVERFLOW] sample/Sample@base: the con
 
 ---
 *Last updated: 2026-12-09*
-*Areas: annotate4j.classfile.handler*
+*Areas: annotate4j.classfile.manipulator.handler*

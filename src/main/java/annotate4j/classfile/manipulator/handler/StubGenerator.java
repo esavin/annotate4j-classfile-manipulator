@@ -1,6 +1,6 @@
-package annotate4j.classfile.handler;
+package annotate4j.classfile.manipulator.handler;
 
-import annotate4j.classfile.worker.CollectMethodsWorker;
+import annotate4j.classfile.manipulator.worker.CollectMethodsWorker;
 
 import java.io.*;
 import java.util.HashMap;

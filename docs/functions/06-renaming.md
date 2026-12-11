@@ -450,7 +450,7 @@ refused or reported by the codes above, never silently skipped:
 - src/test/resources/rename/base/rename/App.java - the sources of the program of the renaming
 - src/test/resources/rename/records/rename/records/Records.java - the records of the program of the renaming, compiled from release 17
 - src/test/java/annotate4j/classfile/tests/corpus/ClassRenameCorpusTest.java - TestNG test over the corpus: every class of three artifacts is renamed and every oracle is green
-- src/main/java/annotate4j/classfile/handler/RenameSweep.java - the tool: `RenameSweep classes` renames every class of every jar and asks the oracles of the jar written
+- src/main/java/annotate4j/classfile/manipulator/handler/RenameSweep.java - the tool: `RenameSweep classes` renames every class of every jar and asks the oracles of the jar written
 
 ### Related Functions
 - [Class Space and Jar Writing](./04-class-space-and-jar-writing.md) - the space the renaming changes and the jar it is written to

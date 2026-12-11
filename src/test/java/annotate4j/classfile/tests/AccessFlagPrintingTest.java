@@ -3,7 +3,7 @@ package annotate4j.classfile.tests;
 import annotate4j.classfile.ClassFileFixtures;
 import annotate4j.classfile.structure.ClassFile;
 import annotate4j.classfile.structure.Method;
-import annotate4j.classfile.worker.ClassAccessFlagWorker;
+import annotate4j.classfile.manipulator.worker.ClassAccessFlagWorker;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 

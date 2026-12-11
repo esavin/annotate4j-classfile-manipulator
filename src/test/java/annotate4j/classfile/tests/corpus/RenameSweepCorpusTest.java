@@ -1,6 +1,6 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.handler.RenameSweep;
+import annotate4j.classfile.manipulator.handler.RenameSweep;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
