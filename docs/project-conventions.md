@@ -24,8 +24,11 @@
     Central — test-scope dependencies only.
   None of the four artifacts is published to a remote Maven repository yet: they are
   installed into the local Maven repository in that order before `mvn verify` (see the
-  root `README.md`). Cross-repository links to this repository before its publication use
-  plain text / inline code (`annotate4j-classfile-manipulator`), not URLs that would 404.
+  root `README.md`). Cross-repository links use absolute GitHub URLs
+  (`https://github.com/esavin/annotate4j-classfile-manipulator`,
+  `https://github.com/esavin/annotate4j-classfile`,
+  `https://github.com/esavin/annotate4j-core`), never relative `../...` links that do not
+  resolve inside a single repository checkout.
 
 ## Stack / language conventions
 - **Language:** Java (sources under `src/main/java`, tests under `src/test/java`,
