@@ -1,0 +1,199 @@
+name: build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The class file corpus of the tests depends on the JDK: the image of JDK 21
+        # yields class files of version 65.0, the image of JDK 25 of 69.0, and only
+        # JDK 25 compiles --release 22..25 and the preview version 69.65535.
+        java: ['21', '25']
+    env:
+      # The corpus compiles the 51.0 sources with the javac of a JDK 17 (--release 7);
+      # the tests read the home from this variable (classfile-split-plan.md).
+      JDK17_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+    steps:
+      # annotate4j-classfile-manipulator depends on annotate4j-classfile and, through
+      # it, on annotate4j-core. None of the three is published to a remote repository:
+      # check them out as sibling directories and install the dependency chain into
+      # the local Maven repository before building the manipulator.
+      - name: Checkout annotate4j-core
+        uses: actions/checkout@v4
+        with:
+          repository: esavin/annotate4j-core
+          path: annotate4j-core
+
+      - name: Checkout annotate4j-classfile
+        uses: actions/checkout@v4
+        with:
+          repository: esavin/annotate4j-classfile
+          path: annotate4j-classfile
+
+      - name: Checkout annotate4j-classfile-manipulator
+        uses: actions/checkout@v4
+        with:
+          repository: esavin/annotate4j-classfile-manipulator
+          path: annotate4j-classfile-manipulator
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+
+      # JDK 17 is installed next to the matrix JDK for the 51.0 sources of the corpus:
+      # its javac is the last one that accepts --release 7.
+      - name: Install JDK 17
+        run: sudo apt-get update && sudo apt-get install -y openjdk-17-jdk-headless
+
+      - name: Install annotate4j-core
+        working-directory: annotate4j-core
+        run: mvn -B install
+
+      # testkit is a separate nested Maven project compiled against the model jar, so
+      # on a clean runner the model jar must be installed without test-compile before
+      # testkit can be installed (classfile-split-plan.md, section 3.2).
+      - name: Install annotate4j-classfile (without tests)
+        working-directory: annotate4j-classfile
+        run: mvn -B compile jar:jar install:install
+
+      - name: Install annotate4j-classfile-testkit
+        working-directory: annotate4j-classfile
+        run: mvn -f testkit/pom.xml -B install
+
+      - name: Build and test annotate4j-classfile-manipulator
+        working-directory: annotate4j-classfile-manipulator
+        run: mvn -B verify
+
+  # The acceptance run of the manipulator over the whole corpus (classfile-split-plan.md,
+  # section 2.5.3): the seven test artifacts are collected into one directory, every jar
+  # of it is renamed by each of the three modes of RenameSweep (classes, members,
+  # families), the jar written is asked the oracles of a renaming, and the renamed
+  # outputs are read by the java.lang.classfile API of the JDK in the profile
+  # jdk24-differential. The ordinary matrix above keeps the plain verify and does not
+  # repeat this sweep.
+  rename-sweep:
+    runs-on: ubuntu-latest
+    # the measured green run of the job fixes this limit and the heap of the sweeps: the
+    # three sweeps took 22 minutes together over the seven artifacts (6 + 6 + 10 on one
+    # core each) and the differential test 18 minutes more, at a peak heap of 2.1 GB
+    timeout-minutes: 120
+    env:
+      # the corpus compiles the 51.0 sources with the javac of a JDK 17 (--release 7)
+      JDK17_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+    steps:
+      - name: Checkout annotate4j-core
+        uses: actions/checkout@v4
+        with:
+          repository: esavin/annotate4j-core
+          path: annotate4j-core
+
+      - name: Checkout annotate4j-classfile
+        uses: actions/checkout@v4
+        with:
+          repository: esavin/annotate4j-classfile
+          path: annotate4j-classfile
+
+      - name: Checkout annotate4j-classfile-manipulator
+        uses: actions/checkout@v4
+        with:
+          repository: esavin/annotate4j-classfile-manipulator
+          path: annotate4j-classfile-manipulator
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # JDK 17 is installed next to the job JDK for the 51.0 sources of the corpus, which
+      # the differential test of the last step compiles when it reads the corpus
+      - name: Install JDK 17
+        run: sudo apt-get update && sudo apt-get install -y openjdk-17-jdk-headless
+
+      - name: Install annotate4j-core
+        working-directory: annotate4j-core
+        run: mvn -B install
+
+      - name: Install annotate4j-classfile (without tests)
+        working-directory: annotate4j-classfile
+        run: mvn -B compile jar:jar install:install
+
+      - name: Install annotate4j-classfile-testkit
+        working-directory: annotate4j-classfile
+        run: mvn -f testkit/pom.xml -B install
+
+      # target/classes holds the manipulator classes; the model classes come from the
+      # installed annotate4j-classfile-1.0.jar on the java -cp of the sweeps below.
+      - name: Package annotate4j-classfile-manipulator
+        working-directory: annotate4j-classfile-manipulator
+        run: mvn -B -q -DskipTests package
+
+      # RenameSweep is built with release 21: the checks of the java.lang.classfile API
+      # of JDK 24+ belong to the test profile alone, never to the tool
+      - name: The main code imports no java.lang.classfile
+        working-directory: annotate4j-classfile-manipulator
+        run: "! grep -rn 'java\\.lang\\.classfile' src/main/java"
+
+      # exactly the seven test-scoped artifacts of the corpus, and nothing else: no
+      # transitive dependency, no TestNG, no annotate4j-core; the sweeps count the jars
+      # of the directory and refuse a run over another number than seven
+      - name: Collect the seven corpus artifacts
+        working-directory: annotate4j-classfile-manipulator
+        run: |
+          mvn -B -q dependency:copy-dependencies -DincludeScope=test -DexcludeTransitive=true \
+            -DexcludeGroupIds=org.testng,annotate4j -DoutputDirectory=$PWD/corpus-jars
+          ls corpus-jars
+
+      - name: RenameSweep classes --adapt-strings over the corpus
+        working-directory: annotate4j-classfile-manipulator
+        run: |
+          set -o pipefail
+          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/annotate4j/annotate4j-core/1.0/annotate4j-core-1.0.jar:$HOME/.m2/repository/annotate4j/annotate4j-classfile/1.0/annotate4j-classfile-1.0.jar \
+            annotate4j.classfile.manipulator.handler.RenameSweep classes --adapt-strings \
+            --save-failures sweep-failures/classes --expect-jars 7 corpus-jars | tee sweep-classes.log
+
+      - name: RenameSweep members --adapt-strings over the corpus
+        working-directory: annotate4j-classfile-manipulator
+        run: |
+          set -o pipefail
+          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/annotate4j/annotate4j-core/1.0/annotate4j-core-1.0.jar:$HOME/.m2/repository/annotate4j/annotate4j-classfile/1.0/annotate4j-classfile-1.0.jar \
+            annotate4j.classfile.manipulator.handler.RenameSweep members --adapt-strings \
+            --save-failures sweep-failures/members --expect-jars 7 corpus-jars | tee sweep-members.log
+
+      - name: RenameSweep families --adapt-strings over the corpus
+        working-directory: annotate4j-classfile-manipulator
+        run: |
+          set -o pipefail
+          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/annotate4j/annotate4j-core/1.0/annotate4j-core-1.0.jar:$HOME/.m2/repository/annotate4j/annotate4j-classfile/1.0/annotate4j-classfile-1.0.jar \
+            annotate4j.classfile.manipulator.handler.RenameSweep families --adapt-strings \
+            --save-failures sweep-failures/families --expect-jars 7 corpus-jars | tee sweep-families.log
+
+      # the renamed-output providers of the profile read what the three modes write: the
+      # corpus files are renamed as the sweep renames them (classes, members, families)
+      # and every file of every output is compared with the reading of java.lang.classfile
+      - name: The differential reading of the renamed outputs
+        working-directory: annotate4j-classfile-manipulator
+        run: mvn -B test -Djdk24-differential -Dtest=JdkClassFileDifferentialTest
+
+      - name: The reports and the jars of a failing run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rename-sweep-failures
+          if-no-files-found: ignore
+          path: |
+            annotate4j-classfile-manipulator/sweep-classes.log
+            annotate4j-classfile-manipulator/sweep-members.log
+            annotate4j-classfile-manipulator/sweep-families.log
+            annotate4j-classfile-manipulator/sweep-failures/
