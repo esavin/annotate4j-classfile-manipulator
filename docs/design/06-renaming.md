@@ -7,7 +7,7 @@ repository) changes a name at every place the class file format spells it: in th
 pool entry that names the class, inside the descriptors of the fields and the methods that
 have the class as their type, inside the generic signatures, in the name of a method or a
 field. The mechanism is built in three layers over the model of
-[One Model for Every Version](./01-one-model-for-every-version.md): the class space holds the
+[One Model for Every Version](https://github.com/esavin/annotate4j-classfile/blob/master/docs/design/01-one-model-for-every-version.md): the class space holds the
 files and their classes ([Class Space and Jar Writer](./03-class-space-and-jar-writer.md)),
 the reference linker finds every place a name is written
 ([Reference Linker](./04-reference-linker.md)), and the pool editor applies the change to
@@ -17,7 +17,7 @@ This document starts with the texts the layers share (plan tasks 2.1–2.3): the
 the strings of a class file, and the two grammars that say where a class name stands inside
 a descriptor and inside a signature. Both grammars are checked over the whole test corpus:
 every descriptor and every signature of every corpus file is read and comes back unchanged
-from the identity (`src/test/java/annotate4j/classfile/tests/corpus/TextsCorpusTest.java`).
+from the identity (`TextsCorpusTest` of [annotate4j-classfile](https://github.com/esavin/annotate4j-classfile/blob/master/src/test/java/annotate4j/classfile/tests/corpus/TextsCorpusTest.java)).
 The reference linker has a document of its own
 ([Reference Linker](./04-reference-linker.md)), and so has the pool editor
 ([Pool Editor](./05-pool-editor.md)). The rest of the mechanism is described here, as the
@@ -27,7 +27,7 @@ plan tasks build it: the `Renamer` with its requests and the edit plan of a set 
 ## Architecture / Components
 
 ### Modified UTF-8
-**File:** src/main/java/annotate4j/classfile/utils/ModifiedUtf8.java
+**File:** `ModifiedUtf8` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/utils/ModifiedUtf8.java))
 **Purpose:** read and write the `bytes` of a `CONSTANT_Utf8_info` structure (the JVM
 specification, SE 25, section 4.4.7) — the form every name, descriptor and signature of a
 class file takes.
@@ -52,7 +52,7 @@ public static int byteLength(String text)
 ```
 
 ### Descriptors
-**File:** src/main/java/annotate4j/classfile/utils/Descriptors.java
+**File:** `Descriptors` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/utils/Descriptors.java))
 **Purpose:** find the class names inside a descriptor — the text of a `CONSTANT_Utf8_info`
 structure that the `descriptor_index` of a field, a method, a record component, a
 `CONSTANT_NameAndType_info` or a `CONSTANT_MethodType_info` points at, the one of a local
@@ -86,7 +86,7 @@ public static Optional<String> rewrite(String descriptor, UnaryOperator<String> 
 ```
 
 ### Signatures
-**File:** src/main/java/annotate4j/classfile/utils/Signatures.java
+**File:** `Signatures` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/utils/Signatures.java))
 **Purpose:** find the class names inside a signature — the text of a `CONSTANT_Utf8_info`
 structure that the `signature_index` of a `Signature` attribute, on a class, a field, a
 method or a record component, or of a local variable type table row points at — and rewrite
@@ -664,9 +664,9 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
 - src/main/java/annotate4j/classfile/manipulator/rename/RenameReport.java - the report of a set of requests
 - src/main/java/annotate4j/classfile/manipulator/rename/RenameChange.java - one renaming the set makes
 - src/main/java/annotate4j/classfile/manipulator/rename/RenameProblem.java - one problem of the renaming
-- src/main/java/annotate4j/classfile/utils/ModifiedUtf8.java - the modified UTF-8 of section 4.4.7, decoding and encoding
-- src/main/java/annotate4j/classfile/utils/Descriptors.java - the class names inside a descriptor, by the grammar of section 4.3
-- src/main/java/annotate4j/classfile/utils/Signatures.java - the class names inside a signature, by the grammar of section 4.7.9.1
+- `ModifiedUtf8` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/utils/ModifiedUtf8.java)) - the modified UTF-8 of section 4.4.7, decoding and encoding
+- `Descriptors` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/utils/Descriptors.java)) - the class names inside a descriptor, by the grammar of section 4.3
+- `Signatures` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/utils/Signatures.java)) - the class names inside a signature, by the grammar of section 4.7.9.1
 - src/test/java/annotate4j/classfile/manipulator/rename/RenamerTest.java - TestNG test: the frame of the mechanism and its requests
 - src/test/java/annotate4j/classfile/manipulator/rename/EditPlanTest.java - TestNG test: the texts, in place or by a copy, the limit of a pool and of a text, the paths of the output, the undo log
 - src/test/java/annotate4j/classfile/manipulator/rename/ClassRenameTest.java - TestNG test: the `InnerClasses` attribute, arrays and class literals of annotations, a shared string constant, the suffix form of a signature, an untouched file, an opaque attribute, an unreadable text
@@ -680,14 +680,14 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
 - src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceVersionedModelTest.java - TestNG test: a class file of a multi-release version added by hand
 - src/test/java/annotate4j/classfile/tests/corpus/PackageChangeCorpusTest.java - TestNG test over the corpus: one class of commons-lang3 does not move away, the whole package does
 - src/test/java/annotate4j/classfile/manipulator/rename/RenameFixtures.java - class spaces for the tests of the renaming
-- src/test/java/annotate4j/classfile/utils/ModifiedUtf8Test.java - TestNG test: the decoding, against the bytes the JDK writes
-- src/test/java/annotate4j/classfile/utils/ModifiedUtf8EncodeTest.java - TestNG test: the encoding, against the bytes the JDK writes, and the limit of 65 535 bytes
-- src/test/java/annotate4j/classfile/utils/DescriptorsTest.java - TestNG test: the forms of a descriptor, the names in their order, the texts that are not read
-- src/test/java/annotate4j/classfile/utils/SignaturesTest.java - TestNG test: the three signatures of the grammar, the binary name of a nested class, the binary form of a renamed class type, the texts that are not read
-- src/test/java/annotate4j/classfile/tests/corpus/ClassFileTexts.java - a direct walk of a loaded model that reports every descriptor site and every signature site
-- src/test/java/annotate4j/classfile/tests/corpus/TextsCorpusTest.java - TestNG test over the corpus: every descriptor and every signature read, and rewritten to itself
+- `ModifiedUtf8Test` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/test/java/annotate4j/classfile/utils/ModifiedUtf8Test.java)) - TestNG test: the decoding, against the bytes the JDK writes
+- `ModifiedUtf8EncodeTest` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/test/java/annotate4j/classfile/utils/ModifiedUtf8EncodeTest.java)) - TestNG test: the encoding, against the bytes the JDK writes, and the limit of 65 535 bytes
+- `DescriptorsTest` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/test/java/annotate4j/classfile/utils/DescriptorsTest.java)) - TestNG test: the forms of a descriptor, the names in their order, the texts that are not read
+- `SignaturesTest` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/test/java/annotate4j/classfile/utils/SignaturesTest.java)) - TestNG test: the three signatures of the grammar, the binary name of a nested class, the binary form of a renamed class type, the texts that are not read
+- `ClassFileTexts` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/test/java/annotate4j/classfile/tests/corpus/ClassFileTexts.java)) - a direct walk of a loaded model that reports every descriptor site and every signature site
+- `TextsCorpusTest` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/test/java/annotate4j/classfile/tests/corpus/TextsCorpusTest.java)) - TestNG test over the corpus: every descriptor and every signature read, and rewritten to itself
 
 ---
 
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-11*
 *Areas: annotate4j.classfile.utils, annotate4j.classfile.manipulator.rename, annotate4j.classfile.manipulator.link, annotate4j.classfile.manipulator.space*

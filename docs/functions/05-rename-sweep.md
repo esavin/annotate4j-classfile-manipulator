@@ -144,12 +144,16 @@ seven test-scoped artifacts of the corpus into one directory and runs the three 
 over it, one after another:
 
 ```
-RenameSweep classes --adapt-strings --save-failures sweep-failures/classes --expect-jars 7 corpus-jars
-RenameSweep members --adapt-strings --save-failures sweep-failures/members --expect-jars 7 corpus-jars
-RenameSweep families --adapt-strings --save-failures sweep-failures/families --expect-jars 7 corpus-jars
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep classes --adapt-strings --save-failures sweep-failures/classes --expect-jars 7 corpus-jars
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep members --adapt-strings --save-failures sweep-failures/members --expect-jars 7 corpus-jars
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep families --adapt-strings --save-failures sweep-failures/families --expect-jars 7 corpus-jars
 ```
 
-Each runs with `-Xss16m -Xmx4g`. The counts and the timings of the summaries are what
+In CI, `<core.jar>` and `<classfile.jar>` are the installed
+`annotate4j-core-1.0.jar` and `annotate4j-classfile-1.0.jar` of the local Maven
+repository: `target/classes` holds only `annotate4j.classfile.manipulator.*`, while the
+model classes (`EntrySizeSupportLoader` and the rest of the model) come from
+`annotate4j-classfile-1.0.jar`. The counts and the timings of the summaries are what
 the limits of the job are fixed from: the timeout of the job and the heap of the sweeps
 were measured on a green run and hold it with headroom. The same job runs the profile
 `jdk24-differential`
@@ -173,7 +177,7 @@ the written jar of every run that failed, so a failure can be replayed outside t
 - src/main/java/annotate4j/classfile/manipulator/rename/Renamer.java - the mechanism the mode `classes` drives: the requests, `check()`, `apply()`
 - src/main/java/annotate4j/classfile/manipulator/rename/RenameOracles.java - the oracles the mode `classes` asks of the jar written
 - src/main/java/annotate4j/classfile/manipulator/handler/ProblemKinds.java - the failures grouped by kind with their examples
-- src/main/java/annotate4j/classfile/handler/ImageSweep.java - the classification of an exception chain the failure kinds reuse
+- src/main/java/annotate4j/classfile/manipulator/handler/SweepSupport.java - the classification of an exception chain and the first byte difference the failure kinds reuse (mirrors the package-private helpers of `ImageSweep` in `annotate4j-classfile`)
 - src/test/java/annotate4j/classfile/manipulator/handler/RenameSweepTest.java - TestNG test: a sound jar, a jar built from a changed model, the comparison, every failure, a bad command line; the mode `classes` on a sound jar, a class diagnosed and rejected, an oracle that turns the exit code through the hook of the tests
 - src/test/java/annotate4j/classfile/tests/corpus/RenameSweepCorpusTest.java - TestNG test over the corpus: `RESULT: OK` of both modes on every artifact
 
@@ -184,11 +188,17 @@ the written jar of every run that failed, so a failure can be replayed outside t
 ## Implementation Notes
 
 ```
-RenameSweep roundtrip [--save-failures <dir>] [--expect-jars <n>] <source>
-RenameSweep classes [--adapt-strings] [--save-failures <dir>] [--expect-jars <n>] <source>
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep roundtrip [--save-failures <dir>] [--expect-jars <n>] <source>
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep classes [--adapt-strings] [--save-failures <dir>] [--expect-jars <n>] <source>
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep members [--adapt-strings] [--save-failures <dir>] [--expect-jars <n>] <source>
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep families [--adapt-strings] [--save-failures <dir>] [--expect-jars <n>] <source>
   roundtrip            the mode: load every jar, write it back, compare the entries
   classes              the mode: rename every ordinary class of every jar behind the package prefix
                        renamed/, write the jar and ask the oracles of the renaming of it
+  members              the mode: rename every field and every private or static method of every jar,
+                       one name per member, write the jar and ask the oracles of the renaming of it
+  families             the mode: what the mode members renames, and every internal override and
+                       selection family of the non-private instance methods, one name per family
   <source>             a .jar or .zip file, or a directory searched recursively for *.jar
   --adapt-strings      a string constant that spells the old name of a renamed class follows it
                        (the three rename modes; a bad command line in the mode roundtrip)
@@ -198,11 +208,11 @@ RenameSweep classes [--adapt-strings] [--save-failures <dir>] [--expect-jars <n>
   exit code: 0 when everything is fine, 1 when there are failures, 2 for a bad command line
 ```
 
-The classes of the project and of annotate4j-core on the class path, the seven artifacts
-in one directory:
+With `target/classes`, `annotate4j-core-1.0.jar` and `annotate4j-classfile-1.0.jar` on the
+class path, the seven artifacts in one directory:
 
 ```
-RenameSweep roundtrip --expect-jars 7 <directory>
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep roundtrip --expect-jars 7 <directory>
 ```
 
 The summary of a run, with the numbers of the corpus and nothing to report:
@@ -226,7 +236,7 @@ The mode `classes` over one jar of the corpus, a multi-release one with a module
 descriptor:
 
 ```
-RenameSweep classes --adapt-strings --expect-jars 1 snakeyaml-2.3.jar
+java -Xss16m -Xmx4g -cp target/classes:<core.jar>:<classfile.jar> annotate4j.classfile.manipulator.handler.RenameSweep classes --adapt-strings --expect-jars 1 snakeyaml-2.3.jar
 ```
 
 ```
@@ -263,5 +273,5 @@ full.jar: p/High is left as it is: [E-POOL-OVERFLOW] sample/Sample@base: the con
 ```
 
 ---
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-11*
 *Areas: annotate4j.classfile.manipulator.handler*

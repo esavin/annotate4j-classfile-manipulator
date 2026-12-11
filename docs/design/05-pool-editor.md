@@ -238,9 +238,9 @@ positions a pool holds.
 - src/test/java/annotate4j/classfile/tests/corpus/PoolEditorCorpusTest.java - TestNG test over the corpus: every class entry and every type text of 1 297 class files of snakeyaml, jackson-core and guava set to what it already says, every other text refused, a descriptor really changed and found again, and the source written back after the undo
 - src/main/java/annotate4j/classfile/manipulator/link/FileSites.java - what the linker found in a class file: the roles the editor is created with
 - src/main/java/annotate4j/classfile/manipulator/link/ReferenceSite.java - the site `redirect` points at another entry
-- src/main/java/annotate4j/classfile/utils/ModifiedUtf8.java - the encoding of the texts the editor writes
+- `ModifiedUtf8` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/utils/ModifiedUtf8.java)) - the encoding of the texts the editor writes
 
 ---
 
-*Last updated: 2026-12-08*
+*Last updated: 2026-12-11*
 *Areas: annotate4j.classfile.manipulator.pool*

@@ -3,7 +3,7 @@
 ## Overview
 
 The class space is a layer **over** the model of
-[One Model for Every Version](./01-one-model-for-every-version.md), not a change of it:
+[One Model for Every Version](https://github.com/esavin/annotate4j-classfile/blob/master/docs/design/01-one-model-for-every-version.md), not a change of it:
 a `ClassFile` does not know that it has a path, and the space does not put references
 between the models into the fields of the model. The space holds what a set of class files needs to be handled as
 a set: the node of every logical class, the entries of every source with the bytes and
@@ -229,5 +229,5 @@ public JarWriteReport write(Path destination) throws IOException, FieldWriteExce
 - src/test/java/annotate4j/classfile/tests/corpus/JarWriterCorpusTest.java - TestNG test over the corpus: every artifact written back equal to itself
 
 ---
-*Last updated: 2026-12-07*
+*Last updated: 2026-12-11*
 *Areas: annotate4j.classfile.manipulator.space*

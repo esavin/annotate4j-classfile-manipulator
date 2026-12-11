@@ -19,7 +19,7 @@ models and everything else as it was stored.
   central directory, directory entries and resources included; a directory, searched
   recursively for class files, every other file a resource under its relative path; a
   single {@code .class} file. Every class file is read with the loader of the project
-  ([Class File Loading and Dumping](./01-class-file-loading-and-dumping.md)).
+  ([Class File Loading and Dumping](https://github.com/esavin/annotate4j-classfile/blob/master/docs/functions/01-class-file-loading-and-dumping.md)).
 - **Multi-release jars.** A class of a multi-release jar is one node with one file per
   version: the base file and every file under {@code META-INF/versions/N/}
   (`ClassFileEntry.version()` is 0 for the base file and {@code N} for a versioned one).
@@ -146,7 +146,7 @@ models and everything else as it was stored.
 
 ### Technical Details
 - [Class Space and Jar Writer](../design/03-class-space-and-jar-writer.md) - nodes and entries, the all-or-nothing loading, the temporary file and the atomic move
-- [Class File Loading and Dumping](./01-class-file-loading-and-dumping.md) - the loader every class file of a source is read with
+- [Class File Loading and Dumping](https://github.com/esavin/annotate4j-classfile/blob/master/docs/functions/01-class-file-loading-and-dumping.md) - the loader every class file of a source is read with
 
 ### Source Files
 - src/main/java/annotate4j/classfile/manipulator/space/ClassSpace.java - the space: sources, nodes, entries, the version stamp
@@ -168,12 +168,12 @@ models and everything else as it was stored.
 - src/test/java/annotate4j/classfile/manipulator/space/JarWriterFaultTest.java - TestNG test: a model that cannot be dumped, a lost disk, a failing move, the fallback without an atomic move, writing over the source, an unusable destination
 - src/test/java/annotate4j/classfile/manipulator/space/JarWriterPreflightTest.java - TestNG test: two entries under one path, a path that would change the version of a class, a zip with one name twice
 - src/test/java/annotate4j/classfile/tests/corpus/JarWriterCorpusTest.java - TestNG test over the corpus: every artifact written back equal to itself
-- testkit/src/main/java/annotate4j/classfile/JarFixtures.java - jars for the tests, entry by entry
-- testkit/src/main/java/annotate4j/classfile/JarComparison.java - the independent comparison of two jars at the promised level
+- `JarFixtures` (`annotate4j-classfile-testkit`, [source](https://github.com/esavin/annotate4j-classfile/blob/master/testkit/src/main/java/annotate4j/classfile/JarFixtures.java)) - jars for the tests, entry by entry
+- `JarComparison` (`annotate4j-classfile-testkit`, [source](https://github.com/esavin/annotate4j-classfile/blob/master/testkit/src/main/java/annotate4j/classfile/JarComparison.java)) - the independent comparison of two jars at the promised level
 
 ### Related Functions
-- [Class File Loading and Dumping](./01-class-file-loading-and-dumping.md) - reads every class file of a source
-- [Validator](./03-validator.md) - checks the model of every class file of a space
+- [Class File Loading and Dumping](https://github.com/esavin/annotate4j-classfile/blob/master/docs/functions/01-class-file-loading-and-dumping.md) - reads every class file of a source
+- [Validator](https://github.com/esavin/annotate4j-classfile/blob/master/docs/functions/03-validator.md) - checks the model of every class file of a space
 
 ## Implementation Notes
 

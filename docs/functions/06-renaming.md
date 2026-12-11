@@ -12,7 +12,7 @@ checked as a whole and applied as a whole — everything or nothing.
 
 The mechanism refuses a renaming it can not make consistent and says why: the report
 lists every problem with a code, a message and the address of the place in the format of
-the [Validator](./03-validator.md). An error blocks the application of the whole set; a
+the [Validator](https://github.com/esavin/annotate4j-classfile/blob/master/docs/functions/03-validator.md). An error blocks the application of the whole set; a
 warning does not.
 
 ## Key Features
@@ -454,7 +454,7 @@ refused or reported by the codes above, never silently skipped:
 
 ### Related Functions
 - [Class Space and Jar Writing](./04-class-space-and-jar-writing.md) - the space the renaming changes and the jar it is written to
-- [Validator](./03-validator.md) - the format of the addresses of the report
+- [Validator](https://github.com/esavin/annotate4j-classfile/blob/master/docs/functions/03-validator.md) - the format of the addresses of the report
 
 ## Implementation Notes
 
@@ -532,5 +532,5 @@ public class RenameExample {
 ```
 
 ---
-*Last updated: 2026-12-09*
+*Last updated: 2026-12-11*
 *Areas: annotate4j.classfile.manipulator.rename*

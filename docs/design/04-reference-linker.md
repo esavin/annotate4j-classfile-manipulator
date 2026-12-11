@@ -883,7 +883,7 @@ public List<RenameProblem> problems(ClassFileEntry entry)
 - src/main/java/annotate4j/classfile/manipulator/link/SelectionState.java - the state of a virtual invocation
 - src/main/java/annotate4j/classfile/manipulator/link/UsageState.java - one use in the snapshot
 - src/main/java/annotate4j/classfile/manipulator/space/ClassSpace.java - `linker()` gives the linker of the current stamp
-- src/main/java/annotate4j/classfile/validation/ValidationContext.java - `of(ClassFile)`: the addresses for the linker
+- `ValidationContext` of `annotate4j-classfile` ([source](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/validation/ValidationContext.java)) - `of(ClassFile)`: the addresses for the linker
 
 ### Tests
 - src/test/java/annotate4j/classfile/manipulator/link/SiteTableTest.java - TestNG test: the table field by field, the scope of the self-check, a table without a row, the zero indexes
