@@ -108,6 +108,7 @@ The two main jars share no package.
 - [Reference Linker](./design/04-reference-linker.md) - the self-checked site table, the walk, `Utf8` roles, external declarations, runtime views, resolution/selection and the post-link snapshot
 - [Pool Editor](./design/05-pool-editor.md) - in-place edits and copies without moving indexes, role tracking, pool limits and the undo log
 - [Renaming](./design/06-renaming.md) - the descriptor/signature grammars, requests, edit plan, rehearsal, string adaptation, resource warnings and renaming oracles
+- [Known-Class Match — Bench, Truth and Evaluation](./design/07-known-class-match.md) - the R8 fixture profiles of `r8-fixtures`, the mapping reader, the truth model with the `VENDORED` kind, the evaluation metrics and the bench dataset manifest
 
 ---
 

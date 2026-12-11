@@ -181,6 +181,77 @@
                 </plugins>
             </build>
         </profile>
+        <!--
+            The R8 fixture generator of the known-class match plan
+            (classfile-known-class-match-plan/stage-1-bench.md, task 1.1): a small Java
+            application compiled by ClassFileFixtures and JarFixtures of the testkit is
+            obfuscated by R8 in memory, and the emitted mapping is captured for the
+            match truth tests. R8 is not a regular test dependency: it is resolved only
+            inside this profile from the Google Maven repository, so an ordinary offline
+            build neither downloads nor compiles nor runs any R8 test (the tests live in
+            the separate test source root src/test/java-r8). The pinned default version
+            is the R8 bundled with AGP 9.5.3 of the bench; -Dr8.version=... switches to
+            the second pinned version. The first run resolves the artifact from
+            https://maven.google.com (or pre-fetch it for later offline runs with
+            mvn org.apache.maven.plugins:maven-dependency-plugin:3.6.1:get
+            -DremoteRepositories=https://maven.google.com
+            -Dartifact=com.android.tools:r8:9.6.0-alpha09); afterwards the profile runs
+            offline like the rest of the build.
+        -->
+        <profile>
+            <id>r8-fixtures</id>
+            <activation>
+                <property>
+                    <name>r8-fixtures</name>
+                </property>
+            </activation>
+            <properties>
+                <r8.version>9.6.0-alpha09</r8.version>
+            </properties>
+            <repositories>
+                <repository>
+                    <id>google-maven</id>
+                    <url>https://maven.google.com</url>
+                    <releases>
+                        <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </repository>
+            </repositories>
+            <dependencies>
+                <dependency>
+                    <groupId>com.android.tools</groupId>
+                    <artifactId>r8</artifactId>
+                    <version>${r8.version}</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>r8-test-source</id>
+                                <phase>generate-test-sources</phase>
+                                <goals>
+                                    <goal>add-test-source</goal>
+                                </goals>
+                                <configuration>
+                                    <sources>
+                                        <source>src/test/java-r8</source>
+                                    </sources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 
 </project>
