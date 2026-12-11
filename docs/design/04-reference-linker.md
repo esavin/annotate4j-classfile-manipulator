@@ -252,7 +252,7 @@ public List<RenameProblem> problems()
 ```
 
 ### RenameProblem — a problem of the renaming
-**File:** src/main/java/annotate4j/classfile/rename/RenameProblem.java
+**File:** src/main/java/annotate4j/classfile/manipulator/rename/RenameProblem.java
 **Purpose:** one problem the renaming mechanism reports — what, how serious and where — in
 the form of a `Violation` of the validator, with the code of the plan in the place of the
 id of a rule. The reference linker is its first producer (`FileSites.problems()`); the
@@ -855,7 +855,7 @@ public List<RenameProblem> problems(ClassFileEntry entry)
 - src/main/java/annotate4j/classfile/manipulator/link/ReferenceSite.java - a place where an index is stored
 - src/main/java/annotate4j/classfile/manipulator/link/SiteAddress.java - the path to a structure and its address
 - src/main/java/annotate4j/classfile/manipulator/link/FileSites.java - the sites, the roles, the consumers, the uses and the opaque attributes of one class file
-- src/main/java/annotate4j/classfile/rename/RenameProblem.java - a problem of the renaming: code, severity, message, location
+- src/main/java/annotate4j/classfile/manipulator/rename/RenameProblem.java - a problem of the renaming: code, severity, message, location
 - src/main/java/annotate4j/classfile/manipulator/link/ExternalDeclarationProvider.java - where the classes outside the space are read
 - src/main/java/annotate4j/classfile/manipulator/link/PlatformExternalDeclarationProvider.java - the platform classes of the running virtual machine
 - src/main/java/annotate4j/classfile/manipulator/link/ExternalClass.java - a class or an interface outside the space, and its builder
@@ -904,4 +904,4 @@ public List<RenameProblem> problems(ClassFileEntry entry)
 ---
 
 *Last updated: 2026-12-11*
-*Areas: annotate4j.classfile.manipulator.link, annotate4j.classfile.rename, annotate4j.classfile.manipulator.space, annotate4j.classfile.validation*
+*Areas: annotate4j.classfile.manipulator.link, annotate4j.classfile.manipulator.rename, annotate4j.classfile.manipulator.space, annotate4j.classfile.validation*

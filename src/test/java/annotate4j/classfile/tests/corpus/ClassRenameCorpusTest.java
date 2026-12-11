@@ -1,12 +1,12 @@
 package annotate4j.classfile.tests.corpus;
 
 import annotate4j.classfile.manipulator.link.LinkSnapshot;
-import annotate4j.classfile.rename.RenameChange;
-import annotate4j.classfile.rename.RenameOptions;
-import annotate4j.classfile.rename.RenameOracles;
-import annotate4j.classfile.rename.RenameProblem;
-import annotate4j.classfile.rename.RenameReport;
-import annotate4j.classfile.rename.Renamer;
+import annotate4j.classfile.manipulator.rename.RenameChange;
+import annotate4j.classfile.manipulator.rename.RenameOptions;
+import annotate4j.classfile.manipulator.rename.RenameOracles;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameReport;
+import annotate4j.classfile.manipulator.rename.Renamer;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.manipulator.space.ClassSpace;

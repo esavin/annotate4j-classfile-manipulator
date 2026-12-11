@@ -3,7 +3,7 @@ package annotate4j.classfile.manipulator.pool;
 import annotate4j.classfile.manipulator.link.FileSites;
 import annotate4j.classfile.manipulator.link.ReferenceSite;
 import annotate4j.classfile.manipulator.link.SiteKind;
-import annotate4j.classfile.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
 import annotate4j.classfile.structure.ClassFile;
 import annotate4j.classfile.structure.constantpool.ClassInfo;
 import annotate4j.classfile.structure.constantpool.ConstantPoolItem;

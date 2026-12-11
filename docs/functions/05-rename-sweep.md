@@ -170,8 +170,8 @@ the written jar of every run that failed, so a failure can be replayed outside t
 
 ### Source Files
 - src/main/java/annotate4j/classfile/handler/RenameSweep.java - the tool: the command line, the two modes, the failure kinds, the summary
-- src/main/java/annotate4j/classfile/rename/Renamer.java - the mechanism the mode `classes` drives: the requests, `check()`, `apply()`
-- src/main/java/annotate4j/classfile/rename/RenameOracles.java - the oracles the mode `classes` asks of the jar written
+- src/main/java/annotate4j/classfile/manipulator/rename/Renamer.java - the mechanism the mode `classes` drives: the requests, `check()`, `apply()`
+- src/main/java/annotate4j/classfile/manipulator/rename/RenameOracles.java - the oracles the mode `classes` asks of the jar written
 - src/main/java/annotate4j/classfile/handler/ProblemKinds.java - the failures grouped by kind with their examples
 - src/main/java/annotate4j/classfile/handler/ImageSweep.java - the classification of an exception chain the failure kinds reuse
 - src/test/java/annotate4j/classfile/handler/RenameSweepTest.java - TestNG test: a sound jar, a jar built from a changed model, the comparison, every failure, a bad command line; the mode `classes` on a sound jar, a class diagnosed and rejected, an oracle that turns the exit code through the hook of the tests

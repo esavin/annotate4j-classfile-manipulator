@@ -3,12 +3,12 @@ package annotate4j.classfile.handler;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.manipulator.link.LinkSnapshot;
-import annotate4j.classfile.rename.RenameChange;
-import annotate4j.classfile.rename.RenameOptions;
-import annotate4j.classfile.rename.RenameOracles;
-import annotate4j.classfile.rename.RenameProblem;
-import annotate4j.classfile.rename.RenameReport;
-import annotate4j.classfile.rename.Renamer;
+import annotate4j.classfile.manipulator.rename.RenameChange;
+import annotate4j.classfile.manipulator.rename.RenameOptions;
+import annotate4j.classfile.manipulator.rename.RenameOracles;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameReport;
+import annotate4j.classfile.manipulator.rename.Renamer;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.manipulator.space.StoredEntry;
 import annotate4j.classfile.structure.Field;
@@ -51,7 +51,7 @@ import java.util.zip.ZipFile;
  * the chain "load, write, compare" that the renaming mechanism must keep intact whatever
  * it changes. The mode {@code classes} (plan task 5.7) renames every ordinary class of
  * every jar behind the package prefix {@code renamed/} with
- * {@link annotate4j.classfile.rename.Renamer}, writes the jar and asks the oracles of a
+ * {@link annotate4j.classfile.manipulator.rename.Renamer}, writes the jar and asks the oracles of a
  * class renaming ({@link RenameOracles}) of the jar written.
  * <pre>
  * RenameSweep roundtrip [--save-failures &lt;dir&gt;] [--expect-jars &lt;n&gt;] &lt;source&gt;

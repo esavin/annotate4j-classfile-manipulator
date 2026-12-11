@@ -404,48 +404,48 @@ refused or reported by the codes above, never silently skipped:
 - [Class Space and Jar Writer](../design/03-class-space-and-jar-writer.md) - the nodes and entries the renaming changes and the paths of the output
 
 ### Source Files
-- src/main/java/annotate4j/classfile/rename/Renamer.java - the mechanism: the requests, `check()`, `apply()`, `families()`, `expectedState()`
-- src/main/java/annotate4j/classfile/rename/Members.java - the resolution of the member requests and the checks of the plan
-- src/main/java/annotate4j/classfile/rename/MemberRenames.java - the final names of the members and of the references
-- src/main/java/annotate4j/classfile/rename/Families.java - the closure of the override and of the selection
-- src/main/java/annotate4j/classfile/rename/Lambdas.java - the bootstrap methods of the lambdas and of the records
-- src/main/java/annotate4j/classfile/rename/RenameOptions.java - the options
-- src/main/java/annotate4j/classfile/rename/RenameReport.java - the report of a set of requests
-- src/main/java/annotate4j/classfile/rename/RenameChange.java - one renaming the set makes
-- src/main/java/annotate4j/classfile/rename/RenameProblem.java - one problem of the renaming
-- src/main/java/annotate4j/classfile/rename/Request.java - a request: a class or a package
-- src/main/java/annotate4j/classfile/rename/Requests.java - the resolution of the requests into the final names
-- src/main/java/annotate4j/classfile/rename/BinaryNames.java - what a new name must be to be written into a class file
-- src/main/java/annotate4j/classfile/rename/LookedUpByName.java - whether a class implements `Serializable` or `Externalizable`
-- src/main/java/annotate4j/classfile/rename/ClassRenames.java - the final names of the classes
-- src/main/java/annotate4j/classfile/rename/Hierarchy.java - the classes of one runtime view under one naming of them: before, or after
-- src/main/java/annotate4j/classfile/rename/PackageChange.java - the checks of a change of package: access, protected members, method handles, nests, sealed classes, overriding
-- src/main/java/annotate4j/classfile/rename/Rehearsal.java - the final state rehearsed on copies of the changed files and linked, before the first model changes
-- src/main/java/annotate4j/classfile/rename/StringConstants.java - the string constants that spell an old name: adapted in their form, or reported
-- src/main/java/annotate4j/classfile/rename/ResourceWarnings.java - the service files, the manifest, the resources, the module descriptors and the multi-release manifest that are left as they are and reported
+- src/main/java/annotate4j/classfile/manipulator/rename/Renamer.java - the mechanism: the requests, `check()`, `apply()`, `families()`, `expectedState()`
+- src/main/java/annotate4j/classfile/manipulator/rename/Members.java - the resolution of the member requests and the checks of the plan
+- src/main/java/annotate4j/classfile/manipulator/rename/MemberRenames.java - the final names of the members and of the references
+- src/main/java/annotate4j/classfile/manipulator/rename/Families.java - the closure of the override and of the selection
+- src/main/java/annotate4j/classfile/manipulator/rename/Lambdas.java - the bootstrap methods of the lambdas and of the records
+- src/main/java/annotate4j/classfile/manipulator/rename/RenameOptions.java - the options
+- src/main/java/annotate4j/classfile/manipulator/rename/RenameReport.java - the report of a set of requests
+- src/main/java/annotate4j/classfile/manipulator/rename/RenameChange.java - one renaming the set makes
+- src/main/java/annotate4j/classfile/manipulator/rename/RenameProblem.java - one problem of the renaming
+- src/main/java/annotate4j/classfile/manipulator/rename/Request.java - a request: a class or a package
+- src/main/java/annotate4j/classfile/manipulator/rename/Requests.java - the resolution of the requests into the final names
+- src/main/java/annotate4j/classfile/manipulator/rename/BinaryNames.java - what a new name must be to be written into a class file
+- src/main/java/annotate4j/classfile/manipulator/rename/LookedUpByName.java - whether a class implements `Serializable` or `Externalizable`
+- src/main/java/annotate4j/classfile/manipulator/rename/ClassRenames.java - the final names of the classes
+- src/main/java/annotate4j/classfile/manipulator/rename/Hierarchy.java - the classes of one runtime view under one naming of them: before, or after
+- src/main/java/annotate4j/classfile/manipulator/rename/PackageChange.java - the checks of a change of package: access, protected members, method handles, nests, sealed classes, overriding
+- src/main/java/annotate4j/classfile/manipulator/rename/Rehearsal.java - the final state rehearsed on copies of the changed files and linked, before the first model changes
+- src/main/java/annotate4j/classfile/manipulator/rename/StringConstants.java - the string constants that spell an old name: adapted in their form, or reported
+- src/main/java/annotate4j/classfile/manipulator/rename/ResourceWarnings.java - the service files, the manifest, the resources, the module descriptors and the multi-release manifest that are left as they are and reported
 - src/main/java/annotate4j/classfile/manipulator/space/MultiReleaseManifest.java - whether the manifest of the entries makes the jar multi-release
-- src/main/java/annotate4j/classfile/rename/RenameOracles.java - the oracles of a renaming over the written jar: the validator, the stale types, the references inside the jar, the bytes, the virtual machine, the state of the references
+- src/main/java/annotate4j/classfile/manipulator/rename/RenameOracles.java - the oracles of a renaming over the written jar: the validator, the stale types, the references inside the jar, the bytes, the virtual machine, the state of the references
 - src/main/java/annotate4j/classfile/manipulator/link/OverrideRules.java - the one rule of section 5.4.5, asked of the resolver and of both worlds of a renaming
 - src/main/java/annotate4j/classfile/manipulator/link/OverrideContext.java - what the rule of overriding needs to know about the classes
-- src/main/java/annotate4j/classfile/rename/EditPlan.java - the plan of a set of requests
-- src/main/java/annotate4j/classfile/rename/FilePlan.java - the change of one class file
-- src/main/java/annotate4j/classfile/rename/Texts.java - what a site that reads a text as a type is to say: class names, descriptors, signatures
-- src/main/java/annotate4j/classfile/rename/InnerNames.java - the simple name a row of the `InnerClasses` attribute gives a renamed nested, local or anonymous class
-- src/main/java/annotate4j/classfile/rename/VirtualPool.java - the constant pool of a file as the plan leaves it
-- src/test/java/annotate4j/classfile/rename/RenamerTest.java - TestNG test: the frame of the mechanism and its requests
-- src/test/java/annotate4j/classfile/rename/EditPlanTest.java - TestNG test: the texts, in place or by a copy, the limit of a pool and of a text, the paths of the output, the undo log
-- src/test/java/annotate4j/classfile/rename/ClassRenameTest.java - TestNG test: the `InnerClasses` attribute, arrays and class literals of annotations, a shared string constant, the suffix form of a signature, an untouched file, an opaque attribute, an unreadable text
-- src/test/java/annotate4j/classfile/rename/ClassNameRulesTest.java - TestNG test: the names a request may ask for, a module as a target, a serializable class
-- src/test/java/annotate4j/classfile/rename/PackageChangeTest.java - TestNG test: the change of a package — access, protected members, method handles, nests, override relations, sealed classes, the unknown outside
-- src/test/java/annotate4j/classfile/rename/RehearsalTest.java - TestNG test: the final state is what the renaming expects, a change the plan does not make turns the oracle red, a difference is named by its kind
-- src/test/java/annotate4j/classfile/rename/PackageRenameTest.java - TestNG test: a package with the packages below it, a package below on its own, the default package, a dotted name
-- src/test/java/annotate4j/classfile/rename/WarningsTest.java - TestNG test: string constants adapted or reported, enumerations and records, service files, the manifest, resources, a module descriptor, a multi-release layout without its attribute
+- src/main/java/annotate4j/classfile/manipulator/rename/EditPlan.java - the plan of a set of requests
+- src/main/java/annotate4j/classfile/manipulator/rename/FilePlan.java - the change of one class file
+- src/main/java/annotate4j/classfile/manipulator/rename/Texts.java - what a site that reads a text as a type is to say: class names, descriptors, signatures
+- src/main/java/annotate4j/classfile/manipulator/rename/InnerNames.java - the simple name a row of the `InnerClasses` attribute gives a renamed nested, local or anonymous class
+- src/main/java/annotate4j/classfile/manipulator/rename/VirtualPool.java - the constant pool of a file as the plan leaves it
+- src/test/java/annotate4j/classfile/manipulator/rename/RenamerTest.java - TestNG test: the frame of the mechanism and its requests
+- src/test/java/annotate4j/classfile/manipulator/rename/EditPlanTest.java - TestNG test: the texts, in place or by a copy, the limit of a pool and of a text, the paths of the output, the undo log
+- src/test/java/annotate4j/classfile/manipulator/rename/ClassRenameTest.java - TestNG test: the `InnerClasses` attribute, arrays and class literals of annotations, a shared string constant, the suffix form of a signature, an untouched file, an opaque attribute, an unreadable text
+- src/test/java/annotate4j/classfile/manipulator/rename/ClassNameRulesTest.java - TestNG test: the names a request may ask for, a module as a target, a serializable class
+- src/test/java/annotate4j/classfile/manipulator/rename/PackageChangeTest.java - TestNG test: the change of a package — access, protected members, method handles, nests, override relations, sealed classes, the unknown outside
+- src/test/java/annotate4j/classfile/manipulator/rename/RehearsalTest.java - TestNG test: the final state is what the renaming expects, a change the plan does not make turns the oracle red, a difference is named by its kind
+- src/test/java/annotate4j/classfile/manipulator/rename/PackageRenameTest.java - TestNG test: a package with the packages below it, a package below on its own, the default package, a dotted name
+- src/test/java/annotate4j/classfile/manipulator/rename/WarningsTest.java - TestNG test: string constants adapted or reported, enumerations and records, service files, the manifest, resources, a module descriptor, a multi-release layout without its attribute
 - src/test/java/annotate4j/classfile/tests/corpus/ResourceWarningsCorpusTest.java - TestNG test over the corpus: the resources of jackson-core and kotlin-stdlib are reported and not rewritten
 - src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceVersionedModelTest.java - TestNG test: a class file of a multi-release version added by hand
 - src/test/java/annotate4j/classfile/tests/corpus/PackageChangeCorpusTest.java - TestNG test over the corpus: one class of commons-lang3 does not move away, the whole package does
-- src/test/java/annotate4j/classfile/rename/RenameFixtures.java - class spaces for the tests of the renaming
-- src/test/java/annotate4j/classfile/rename/RenameOraclesTest.java - TestNG test: the oracles over the written jar
-- src/test/java/annotate4j/classfile/rename/MultiReleaseRenameTest.java - TestNG test: every runtime of a multi-release jar reads the same version of every class before and after the renaming
+- src/test/java/annotate4j/classfile/manipulator/rename/RenameFixtures.java - class spaces for the tests of the renaming
+- src/test/java/annotate4j/classfile/manipulator/rename/RenameOraclesTest.java - TestNG test: the oracles over the written jar
+- src/test/java/annotate4j/classfile/manipulator/rename/MultiReleaseRenameTest.java - TestNG test: every runtime of a multi-release jar reads the same version of every class before and after the renaming
 - src/test/java/annotate4j/classfile/tests/rename/RenameProgramTest.java - TestNG test: the program of the renaming, compiled for the releases 8, 11, 17 and 21, says the same after every class is renamed
 - src/test/resources/rename/base/rename/App.java - the sources of the program of the renaming
 - src/test/resources/rename/records/rename/records/Records.java - the records of the program of the renaming, compiled from release 17
@@ -483,9 +483,9 @@ that jar. It is compiled and executed by `DocumentationTest`
 matches the current public API:
 
 ```java
-import annotate4j.classfile.rename.RenameOptions;
-import annotate4j.classfile.rename.RenameReport;
-import annotate4j.classfile.rename.Renamer;
+import annotate4j.classfile.manipulator.rename.RenameOptions;
+import annotate4j.classfile.manipulator.rename.RenameReport;
+import annotate4j.classfile.manipulator.rename.Renamer;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 
 import java.io.InputStream;
@@ -533,4 +533,4 @@ public class RenameExample {
 
 ---
 *Last updated: 2026-12-09*
-*Areas: annotate4j.classfile.rename*
+*Areas: annotate4j.classfile.manipulator.rename*

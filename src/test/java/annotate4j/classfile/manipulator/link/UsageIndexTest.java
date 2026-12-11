@@ -10,7 +10,7 @@ import annotate4j.classfile.structure.attribute.CodeAttribute;
 import annotate4j.classfile.structure.constantpool.ClassInfo;
 import annotate4j.classfile.structure.constantpool.ConstantPoolItem;
 import annotate4j.classfile.structure.constantpool.Utf8Info;
-import annotate4j.classfile.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
 import annotate4j.classfile.utils.Descriptors;
 import annotate4j.classfile.utils.Signatures;
 import org.testng.Assert;

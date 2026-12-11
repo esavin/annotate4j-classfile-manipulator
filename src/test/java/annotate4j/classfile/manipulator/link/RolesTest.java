@@ -19,7 +19,7 @@ import annotate4j.classfile.structure.constantpool.NameAndTypeInfo;
 import annotate4j.classfile.structure.constantpool.StringInfo;
 import annotate4j.classfile.structure.constantpool.Utf8Info;
 import annotate4j.classfile.structure.operation.LdcOperation;
-import annotate4j.classfile.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
 import annotate4j.classfile.JarFixtures;
 import org.testng.Assert;
 import org.testng.annotations.Test;

@@ -1,6 +1,6 @@
 package annotate4j.classfile.manipulator.link;
 
-import annotate4j.classfile.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.manipulator.space.ClassSpace;

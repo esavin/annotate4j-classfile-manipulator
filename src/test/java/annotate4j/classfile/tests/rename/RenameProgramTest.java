@@ -2,10 +2,10 @@ package annotate4j.classfile.tests.rename;
 
 import annotate4j.classfile.ClassFileFixtures;
 import annotate4j.classfile.JarFixtures;
-import annotate4j.classfile.rename.RenameChange;
-import annotate4j.classfile.rename.RenameOptions;
-import annotate4j.classfile.rename.RenameReport;
-import annotate4j.classfile.rename.Renamer;
+import annotate4j.classfile.manipulator.rename.RenameChange;
+import annotate4j.classfile.manipulator.rename.RenameOptions;
+import annotate4j.classfile.manipulator.rename.RenameReport;
+import annotate4j.classfile.manipulator.rename.Renamer;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.tests.corpus.LoaderWarnings;
 import org.testng.Assert;

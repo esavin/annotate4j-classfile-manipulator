@@ -1,10 +1,10 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.rename.RenameChange;
-import annotate4j.classfile.rename.RenameOptions;
-import annotate4j.classfile.rename.RenameProblem;
-import annotate4j.classfile.rename.RenameReport;
-import annotate4j.classfile.rename.Renamer;
+import annotate4j.classfile.manipulator.rename.RenameChange;
+import annotate4j.classfile.manipulator.rename.RenameOptions;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameReport;
+import annotate4j.classfile.manipulator.rename.Renamer;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import org.testng.Assert;

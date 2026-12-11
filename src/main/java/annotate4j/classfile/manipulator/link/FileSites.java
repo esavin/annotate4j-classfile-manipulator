@@ -27,7 +27,7 @@ import annotate4j.classfile.structure.operation.Operation;
 import annotate4j.classfile.structure.operation.OperationList;
 import annotate4j.classfile.structure.operation.PutfieldOperation;
 import annotate4j.classfile.structure.operation.PutstaticOperation;
-import annotate4j.classfile.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
 import annotate4j.classfile.validation.ValidationContext;
 
 import java.util.ArrayList;

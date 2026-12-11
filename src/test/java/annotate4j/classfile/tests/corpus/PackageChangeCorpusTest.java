@@ -1,9 +1,9 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.rename.RenameOptions;
-import annotate4j.classfile.rename.RenameProblem;
-import annotate4j.classfile.rename.RenameReport;
-import annotate4j.classfile.rename.Renamer;
+import annotate4j.classfile.manipulator.rename.RenameOptions;
+import annotate4j.classfile.manipulator.rename.RenameProblem;
+import annotate4j.classfile.manipulator.rename.RenameReport;
+import annotate4j.classfile.manipulator.rename.Renamer;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import org.testng.Assert;
 import org.testng.annotations.Test;
@@ -47,7 +47,7 @@ public class PackageChangeCorpusTest {
 
         // the whole package with its subpackages
         RenameReport all = new Renamer(space, RenameOptions.defaults()).renamePackage("org/apache/commons/lang3", "p").check();
-        Assert.assertFalse(all.hasErrors(), all.problems().stream().filter(annotate4j.classfile.rename.RenameProblem::isError)
+        Assert.assertFalse(all.hasErrors(), all.problems().stream().filter(annotate4j.classfile.manipulator.rename.RenameProblem::isError)
                 .limit(5).toList().toString());
         Assert.assertEquals(all.renames().size(), 224, "every class of the package and of the packages below it");
         Assert.assertTrue(all.renames().stream().allMatch(change -> change.newKey().startsWith("p/")), all.renames().toString());
