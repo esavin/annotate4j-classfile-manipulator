@@ -1,11 +1,11 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.ExternalClass;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.OverrideContext;
-import annotate4j.classfile.link.OverrideRules;
-import annotate4j.classfile.link.RuntimeView;
-import annotate4j.classfile.link.Supertypes;
+import annotate4j.classfile.manipulator.link.ExternalClass;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.OverrideContext;
+import annotate4j.classfile.manipulator.link.OverrideRules;
+import annotate4j.classfile.manipulator.link.RuntimeView;
+import annotate4j.classfile.manipulator.link.Supertypes;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 

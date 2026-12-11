@@ -1,16 +1,16 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.AccessFlags;
-import annotate4j.classfile.link.Declaration;
-import annotate4j.classfile.link.ExternalClass;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.LogicalMember;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.Resolution;
-import annotate4j.classfile.link.ResolutionState;
-import annotate4j.classfile.link.RuntimeView;
-import annotate4j.classfile.link.SelectionState;
-import annotate4j.classfile.link.Supertypes;
+import annotate4j.classfile.manipulator.link.AccessFlags;
+import annotate4j.classfile.manipulator.link.Declaration;
+import annotate4j.classfile.manipulator.link.ExternalClass;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.LogicalMember;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.Resolution;
+import annotate4j.classfile.manipulator.link.ResolutionState;
+import annotate4j.classfile.manipulator.link.RuntimeView;
+import annotate4j.classfile.manipulator.link.SelectionState;
+import annotate4j.classfile.manipulator.link.Supertypes;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -285,7 +285,7 @@ final class Families {
         static boolean overrides(Linker linker, Declaration overriding, Declaration overridden) {
             if (overriding.key().name().equals(overridden.key().name())
                     && overriding.key().descriptor().equals(overridden.key().descriptor())) {
-                return annotate4j.classfile.link.OverrideRules.canOverride(overriding.entry().binaryName(),
+                return annotate4j.classfile.manipulator.link.OverrideRules.canOverride(overriding.entry().binaryName(),
                         overriding.accessFlags(), overridden.entry().binaryName(), overridden.accessFlags(),
                         overriding.key().name(), overriding.key().descriptor(), new Context(linker));
             }
@@ -293,7 +293,7 @@ final class Families {
         }
 
         /** What the rule reads from the linker: the superclass of a class, its run-time package, and what it declares. */
-        private record Context(Linker linker) implements annotate4j.classfile.link.OverrideContext {
+        private record Context(Linker linker) implements annotate4j.classfile.manipulator.link.OverrideContext {
 
             @Override
             public String superclass(String className) {
@@ -309,7 +309,7 @@ final class Families {
 
             @Override
             public String runtimePackage(String className) {
-                return annotate4j.classfile.link.OverrideRules.runtimePackage(className);
+                return annotate4j.classfile.manipulator.link.OverrideRules.runtimePackage(className);
             }
 
             @Override
@@ -320,7 +320,7 @@ final class Families {
                 }
                 ExternalClass external = linker.externals().externalClass(className).orElse(null);
                 if (external != null) {
-                    annotate4j.classfile.link.ExternalMember found = external.member(name, descriptor).orElse(null);
+                    annotate4j.classfile.manipulator.link.ExternalMember found = external.member(name, descriptor).orElse(null);
                     if (found != null) {
                         return found.accessFlags();
                     }

@@ -1,8 +1,8 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.ExternalClass;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.Supertypes;
+import annotate4j.classfile.manipulator.link.ExternalClass;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.Supertypes;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 
@@ -114,7 +114,7 @@ final class LookedUpByName {
             return false;
         }
         for (annotate4j.classfile.structure.Method method : file.classFile().getMethodList()) {
-            if (method != null && (method.getAccessFlags() & annotate4j.classfile.link.AccessFlags.NATIVE) != 0) {
+            if (method != null && (method.getAccessFlags() & annotate4j.classfile.manipulator.link.AccessFlags.NATIVE) != 0) {
                 return true;
             }
         }

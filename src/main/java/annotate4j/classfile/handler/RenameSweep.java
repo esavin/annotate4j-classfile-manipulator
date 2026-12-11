@@ -2,7 +2,7 @@ package annotate4j.classfile.handler;
 
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
-import annotate4j.classfile.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
 import annotate4j.classfile.rename.RenameChange;
 import annotate4j.classfile.rename.RenameOptions;
 import annotate4j.classfile.rename.RenameOracles;
@@ -1311,10 +1311,10 @@ public class RenameSweep {
             familyCandidates = 0;
             if (families) {
                 int familyOrdinal = 0;
-                for (List<annotate4j.classfile.link.MemberKey> family : renamer.families()) {
+                for (List<annotate4j.classfile.manipulator.link.MemberKey> family : renamer.families()) {
                     boolean refusedFamily = false;
-                    annotate4j.classfile.link.MemberKey seed = null;
-                    for (annotate4j.classfile.link.MemberKey key : family) {
+                    annotate4j.classfile.manipulator.link.MemberKey seed = null;
+                    for (annotate4j.classfile.manipulator.link.MemberKey key : family) {
                         if (seed == null) {
                             seed = key.logical();
                         }
@@ -1324,7 +1324,7 @@ public class RenameSweep {
                     }
                     if (seed == null
                             || space.linker().member(seed.owner(), seed.name(), seed.descriptor()).status()
-                            != annotate4j.classfile.link.LogicalMember.Status.FOUND) {
+                            != annotate4j.classfile.manipulator.link.LogicalMember.Status.FOUND) {
                         continue;
                     }
                     familyCandidates++;
@@ -1357,7 +1357,7 @@ public class RenameSweep {
                     continue;
                 }
                 String logical = file.binaryName() + "#" + name + ":" + descriptor;
-                if ((field.getAccessFlags() & annotate4j.classfile.link.AccessFlags.ENUM) != 0) {
+                if ((field.getAccessFlags() & annotate4j.classfile.manipulator.link.AccessFlags.ENUM) != 0) {
                     refused.add(logical);
                     continue;
                 }
@@ -1386,8 +1386,8 @@ public class RenameSweep {
                     continue;
                 }
                 int flags = method.getAccessFlags() & 0xFFFF;
-                if ((flags & (annotate4j.classfile.link.AccessFlags.PRIVATE
-                        | annotate4j.classfile.link.AccessFlags.STATIC)) == 0) {
+                if ((flags & (annotate4j.classfile.manipulator.link.AccessFlags.PRIVATE
+                        | annotate4j.classfile.manipulator.link.AccessFlags.STATIC)) == 0) {
                     continue;           // the non-private instance methods are of the families
                 }
                 String logical = file.binaryName() + "#" + name + ":" + descriptor;
@@ -1396,7 +1396,7 @@ public class RenameSweep {
                     continue;
                 }
                 if (space.linker().member(file.binaryName(), name, descriptor).status()
-                        == annotate4j.classfile.link.LogicalMember.Status.DIVERGES) {
+                        == annotate4j.classfile.manipulator.link.LogicalMember.Status.DIVERGES) {
                     refused.add(logical);
                     continue;
                 }
@@ -1444,8 +1444,8 @@ public class RenameSweep {
                                 continue;
                             }
                             int flags = method.getAccessFlags() & 0xFFFF;
-                            if ((flags & (annotate4j.classfile.link.AccessFlags.PRIVATE
-                                    | annotate4j.classfile.link.AccessFlags.STATIC)) == 0) {
+                            if ((flags & (annotate4j.classfile.manipulator.link.AccessFlags.PRIVATE
+                                    | annotate4j.classfile.manipulator.link.AccessFlags.STATIC)) == 0) {
                                 continue;
                             }
                             String name = text(file, method.getNameIndex());

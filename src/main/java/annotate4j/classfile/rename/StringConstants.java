@@ -1,11 +1,11 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.AccessFlags;
-import annotate4j.classfile.link.FileSites;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.ReferenceSite;
-import annotate4j.classfile.link.SiteKind;
-import annotate4j.classfile.link.Supertypes;
+import annotate4j.classfile.manipulator.link.AccessFlags;
+import annotate4j.classfile.manipulator.link.FileSites;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.ReferenceSite;
+import annotate4j.classfile.manipulator.link.SiteKind;
+import annotate4j.classfile.manipulator.link.Supertypes;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.structure.Method;
 import annotate4j.classfile.structure.attribute.BootstrapMethod;

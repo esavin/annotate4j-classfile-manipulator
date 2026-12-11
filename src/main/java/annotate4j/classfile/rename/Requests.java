@@ -1,6 +1,6 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.ReferenceSite;
+import annotate4j.classfile.manipulator.link.ReferenceSite;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.manipulator.space.ClassSpace;

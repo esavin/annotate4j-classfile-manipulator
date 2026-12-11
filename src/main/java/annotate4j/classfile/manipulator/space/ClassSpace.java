@@ -1,6 +1,6 @@
 package annotate4j.classfile.manipulator.space;
 
-import annotate4j.classfile.link.Linker;
+import annotate4j.classfile.manipulator.link.Linker;
 import annotate4j.classfile.structure.ClassFile;
 import annotate4j.core.bin.dump.exceptions.FieldWriteException;
 import annotate4j.core.bin.exceptions.FieldReadException;

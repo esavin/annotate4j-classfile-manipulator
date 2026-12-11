@@ -1,12 +1,12 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.LinkSnapshot;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.Resolution;
-import annotate4j.classfile.link.ResolutionState;
-import annotate4j.classfile.link.SelectionState;
-import annotate4j.classfile.link.SiteRef;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.Resolution;
+import annotate4j.classfile.manipulator.link.ResolutionState;
+import annotate4j.classfile.manipulator.link.SelectionState;
+import annotate4j.classfile.manipulator.link.SiteRef;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import org.testng.Assert;

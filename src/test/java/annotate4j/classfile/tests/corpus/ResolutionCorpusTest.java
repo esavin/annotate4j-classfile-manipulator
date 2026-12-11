@@ -1,11 +1,11 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.LogicalMember;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.RefKind;
-import annotate4j.classfile.link.Resolution;
-import annotate4j.classfile.link.RuntimeView;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.LogicalMember;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.RefKind;
+import annotate4j.classfile.manipulator.link.Resolution;
+import annotate4j.classfile.manipulator.link.RuntimeView;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.structure.constantpool.ClassInfo;

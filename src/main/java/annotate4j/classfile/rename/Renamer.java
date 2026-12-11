@@ -1,9 +1,9 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.ExternalDeclarationProvider;
-import annotate4j.classfile.link.Linker;
+import annotate4j.classfile.manipulator.link.ExternalDeclarationProvider;
+import annotate4j.classfile.manipulator.link.Linker;
 import annotate4j.classfile.pool.PoolEditor;
-import annotate4j.classfile.link.MemberKey;
+import annotate4j.classfile.manipulator.link.MemberKey;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 
@@ -359,7 +359,7 @@ public final class Renamer {
      * @return the families, an immutable list of immutable lists
      * @throws IllegalStateException when the space changed since the requests were made
      */
-    public List<List<annotate4j.classfile.link.MemberKey>> families() {
+    public List<List<annotate4j.classfile.manipulator.link.MemberKey>> families() {
         return Members.families(linker());
     }
 
@@ -373,7 +373,7 @@ public final class Renamer {
      * @return the expected state
      * @throws IllegalStateException when the space changed since the requests were made
      */
-    public annotate4j.classfile.link.LinkSnapshot expectedState() {
+    public annotate4j.classfile.manipulator.link.LinkSnapshot expectedState() {
         EditPlan current = plan();
         if (current == null || current.hasErrors()) {
             throw new IllegalStateException("the requests have errors, and there is no final state to expect: "

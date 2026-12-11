@@ -1,12 +1,12 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.link.LinkSnapshot;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.Resolution;
-import annotate4j.classfile.link.ResolutionState;
-import annotate4j.classfile.link.Usage;
-import annotate4j.classfile.link.UsageKind;
-import annotate4j.classfile.link.UsageState;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.Resolution;
+import annotate4j.classfile.manipulator.link.ResolutionState;
+import annotate4j.classfile.manipulator.link.Usage;
+import annotate4j.classfile.manipulator.link.UsageKind;
+import annotate4j.classfile.manipulator.link.UsageState;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.structure.constantpool.CommonRefInfo;

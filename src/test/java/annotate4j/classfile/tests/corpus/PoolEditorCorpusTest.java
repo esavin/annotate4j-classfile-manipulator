@@ -1,8 +1,8 @@
 package annotate4j.classfile.tests.corpus;
 
 import annotate4j.classfile.dump.EntrySizeDumpBuilder;
-import annotate4j.classfile.link.FileSites;
-import annotate4j.classfile.link.Linker;
+import annotate4j.classfile.manipulator.link.FileSites;
+import annotate4j.classfile.manipulator.link.Linker;
 import annotate4j.classfile.pool.PoolEditor;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;

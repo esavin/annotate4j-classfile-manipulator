@@ -1,8 +1,8 @@
 package annotate4j.classfile.rename;
 
 import annotate4j.classfile.JarFixtures;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
 import annotate4j.classfile.pool.PoolEditor;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;

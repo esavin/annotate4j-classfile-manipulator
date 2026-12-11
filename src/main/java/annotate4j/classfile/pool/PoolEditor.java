@@ -1,8 +1,8 @@
 package annotate4j.classfile.pool;
 
-import annotate4j.classfile.link.FileSites;
-import annotate4j.classfile.link.ReferenceSite;
-import annotate4j.classfile.link.SiteKind;
+import annotate4j.classfile.manipulator.link.FileSites;
+import annotate4j.classfile.manipulator.link.ReferenceSite;
+import annotate4j.classfile.manipulator.link.SiteKind;
 import annotate4j.classfile.rename.RenameProblem;
 import annotate4j.classfile.structure.ClassFile;
 import annotate4j.classfile.structure.constantpool.ClassInfo;

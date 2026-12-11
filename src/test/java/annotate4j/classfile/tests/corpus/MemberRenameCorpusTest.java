@@ -1,9 +1,9 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.link.AccessFlags;
-import annotate4j.classfile.link.LinkSnapshot;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.LogicalMember;
+import annotate4j.classfile.manipulator.link.AccessFlags;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.LogicalMember;
 import annotate4j.classfile.rename.RenameChange;
 import annotate4j.classfile.rename.RenameOptions;
 import annotate4j.classfile.rename.RenameOracles;

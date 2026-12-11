@@ -11,7 +11,7 @@ no model, and the renaming mechanism — the pool editor
 ([Pool Editor](./05-pool-editor.md)), the edit plan and the `Renamer` of the plan's stages
 4 to 6 — asks it what to change and what a change must preserve.
 
-The linker is built in the package `annotate4j.classfile.link` in the order of the plan's
+The linker is built in the package `annotate4j.classfile.manipulator.link` in the order of the plan's
 stage 3:
 
 - **The classification of the index fields** (plan task 3.1): every field of the model that
@@ -38,7 +38,7 @@ and of a signature — are [Renaming](./06-renaming.md).
 ## Architecture / Components
 
 ### SiteKind — what a `u2` field of the model is
-**File:** src/main/java/annotate4j/classfile/link/SiteKind.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/SiteKind.java
 **Purpose:** the classification of every ordered field of the model whose type can hold an
 index into the constant pool. An index is a `u2`, so only a field of the type `short`,
 `short[]` or `List<Short>` can be one; a field of the type `byte`, `int` or `long` is never
@@ -66,7 +66,7 @@ public boolean isUtf8Role()
 ```
 
 ### SiteTable — the table and its self-check
-**File:** src/main/java/annotate4j/classfile/link/SiteTable.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/SiteTable.java
 **Purpose:** one row `<declaring class>#<field>` → `SiteKind` for every ordered field of
 the type `short`, `short[]` or `List<Short>` that is reachable from `ClassFile` — 143 fields
 in 71 classes — and the eight fields the specification allows to be zero.
@@ -104,7 +104,7 @@ public static void check()
 ```
 
 ### Linker — the entry point
-**File:** src/main/java/annotate4j/classfile/link/Linker.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/Linker.java
 **Purpose:** built once over a class space (`ClassSpace.linker()`), it changes no model
 and answers what the renaming asks: for every class file of the space, its
 `FileSites`. The linker is created only when `SiteTable.check()` passes; it carries the
@@ -128,7 +128,7 @@ public FileSites file(ClassFileEntry entry)
 ```
 
 ### InstanceWalker — the walk over a loaded model
-**File:** src/main/java/annotate4j/classfile/link/InstanceWalker.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/InstanceWalker.java
 **Purpose:** one pass over a loaded `ClassFile` that meets every structure — the constant
 pool, the fields and the methods with their attributes, the instructions' `Code`
 attributes with their exception tables and their own attributes, the annotations down to
@@ -159,8 +159,8 @@ static void walk(ClassFile file, ValidationContext context, Visitor visitor)
 ```
 
 ### ReferenceSite and SiteAddress — where an index is stored
-**File:** src/main/java/annotate4j/classfile/link/ReferenceSite.java,
-src/main/java/annotate4j/classfile/link/SiteAddress.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/ReferenceSite.java,
+src/main/java/annotate4j/classfile/manipulator/link/SiteAddress.java
 **Purpose:** one place of a class file where a number that can address the constant pool
 is stored: the structure that holds the field, the field of the model, the value, and the
 address.
@@ -198,7 +198,7 @@ public <T> T enclosing(Class<T> type)
 ```
 
 ### FileSites — what the walk found in one class file
-**File:** src/main/java/annotate4j/classfile/link/FileSites.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/FileSites.java
 **Purpose:** the sites of one class file in a fixed order, and the roles of every
 `CONSTANT_Utf8_info` entry of its pool.
 **Features:**
@@ -269,7 +269,7 @@ public boolean isError()
 ```
 
 ### ExternalDeclarationProvider — where the other classes come from
-**File:** src/main/java/annotate4j/classfile/link/ExternalDeclarationProvider.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/ExternalDeclarationProvider.java
 **Purpose:** the classes and interfaces the class space does not hold — the superclasses
 and superinterfaces of the classes of the space and the declarations a reference can
 resolve to — read through one interface, so that the resolver asks one question whatever
@@ -282,7 +282,7 @@ the answer comes from.
   class as a class it can not vouch for (decision D2 of the plan), never as a failure of
   the linker.
 - The tests give the linker a deterministic provider with the same interface
-  (`src/test/java/annotate4j/classfile/link/FixedExternals.java`).
+  (`src/test/java/annotate4j/classfile/manipulator/link/FixedExternals.java`).
 
 **API / Interface:**
 ```java
@@ -290,7 +290,7 @@ Optional<ExternalClass> externalClass(String binaryName)
 ```
 
 ### PlatformExternalDeclarationProvider — the platform of the running virtual machine
-**File:** src/main/java/annotate4j/classfile/link/PlatformExternalDeclarationProvider.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/PlatformExternalDeclarationProvider.java
 **Purpose:** the provider by default (decision D20): every class of the platform modules,
 read with reflection through `ClassLoader.getPlatformClassLoader()`.
 **Features:**
@@ -325,8 +325,8 @@ public Optional<ExternalClass> externalClass(String binaryName)
 ```
 
 ### ExternalClass and ExternalMember — a class outside the space
-**File:** src/main/java/annotate4j/classfile/link/ExternalClass.java,
-src/main/java/annotate4j/classfile/link/ExternalMember.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/ExternalClass.java,
+src/main/java/annotate4j/classfile/manipulator/link/ExternalMember.java
 **Purpose:** what the resolver needs to know of a class or an interface it can not read
 from the class file: its flags, whether it is an interface or an array, its superclass and
 its interfaces by binary name, and every member it declares with its descriptor and its
@@ -355,7 +355,7 @@ public record ExternalMember(String name, String descriptor, int accessFlags, bo
 ```
 
 ### AccessFlags — the flags and what they say
-**File:** src/main/java/annotate4j/classfile/link/AccessFlags.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/AccessFlags.java
 **Purpose:** the `ACC_*` flags of the specification as the class file keeps them, with
 `has(flags, flag)`, `level(flags)` — the access level of a member — and `describe(flags)`
 for the messages of the reports.
@@ -368,7 +368,7 @@ public static String describe(int flags)
 ```
 
 ### RuntimeView — the files a virtual machine may run
-**File:** src/main/java/annotate4j/classfile/link/RuntimeView.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/RuntimeView.java
 **Purpose:** one set of class files of the space (plan task 3.4): the base view, or the view
 of a runtime {@code N}. In the view of the runtime {@code N} every class is its newest file
 not above {@code N}, the base file counting as the version 0.
@@ -399,8 +399,8 @@ public List<ClassFileEntry> selected()
 ```
 
 ### EntryInfo and Supertypes — what a file declares
-**File:** src/main/java/annotate4j/classfile/link/EntryInfo.java,
-src/main/java/annotate4j/classfile/link/Supertypes.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/EntryInfo.java,
+src/main/java/annotate4j/classfile/manipulator/link/Supertypes.java
 **Purpose:** the class of a file, its flags, its superclass and its interfaces, every field
 and every method it declares with the flags and the position in its table, its nest and the
 classes it permits. Read from the file once, per file: two versions of a multi-release
@@ -421,8 +421,8 @@ public record Supertypes(String name, int accessFlags, boolean module, boolean i
 ```
 
 ### MemberKey and Declaration — a member and the file that declares it
-**File:** src/main/java/annotate4j/classfile/link/MemberKey.java,
-src/main/java/annotate4j/classfile/link/Declaration.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/MemberKey.java,
+src/main/java/annotate4j/classfile/manipulator/link/Declaration.java
 **Purpose:** the identity of a member. The logical key is {@code owner#name:descriptor};
 the physical key of a declaration adds the multi-release file: {@code owner@base#m:()V},
 {@code owner@17#m:()V}. A member of a class outside the space has the logical form.
@@ -447,8 +447,8 @@ public record Declaration(MemberKey key, ClassFileEntry entry, int accessFlags, 
 ```
 
 ### Resolution — what a reference means in a view
-**File:** src/main/java/annotate4j/classfile/link/Resolution.java,
-src/main/java/annotate4j/classfile/link/RefKind.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/Resolution.java,
+src/main/java/annotate4j/classfile/manipulator/link/RefKind.java
 **Purpose:** the result of the lookup of the JVM specification, section 5.4.3, for one
 symbolic reference to a member in the hierarchy of one view, and where the declaration was
 found.
@@ -476,7 +476,7 @@ public record Resolution(RuntimeView view, ClassFileEntry entry, int poolIndex, 
 ```
 
 ### LogicalMember — a member of the space without its file
-**File:** src/main/java/annotate4j/classfile/link/LogicalMember.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/LogicalMember.java
 **Purpose:** what the renaming may address without saying which multi-release file: a member
 by owner, name and descriptor, with the answer whether the files of its class agree
 (decision D15 of the plan).
@@ -498,7 +498,7 @@ public Optional<Declaration> declaration(ClassFileEntry entry, String name, Stri
 ```
 
 ### Resolver — the lookup of section 5.4.3 in a view
-**File:** src/main/java/annotate4j/classfile/link/Resolver.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/Resolver.java
 **Purpose:** the lookup of a member reference by the rules of the JVM specification,
 section 5.4.3, in the hierarchy of one view: the files the view selects for the classes of
 the space and the classes the provider knows are walked as one hierarchy. A lookup of the
@@ -535,8 +535,8 @@ lookups of the references (`lookups`) and the types of the hierarchy (`types`); 
   class; `canOverride` is section 5.4.5 — not private, and public, or protected, or of the
   default access in the same run-time package, or meeting transitively through a public or
   protected method of a class between the two. The rule itself is `OverrideRules.canOverride`
-  (src/main/java/annotate4j/classfile/link/OverrideRules.java), asked of an
-  `OverrideContext` (src/main/java/annotate4j/classfile/link/OverrideContext.java): the
+  (src/main/java/annotate4j/classfile/manipulator/link/OverrideRules.java), asked of an
+  `OverrideContext` (src/main/java/annotate4j/classfile/manipulator/link/OverrideContext.java): the
   resolver is one, and the renaming mechanism asks the same rule of the world before and
   the world after a renaming ([Renaming](./06-renaming.md)), so that what the resolver
   selects and what the renaming preserves are one relation.
@@ -548,8 +548,8 @@ lookups of the references (`lookups`) and the types of the hierarchy (`types`); 
   exactly (see the corpus test).
 
 ### Invocation and Selection — a virtual invocation
-**File:** src/main/java/annotate4j/classfile/link/Invocation.java,
-src/main/java/annotate4j/classfile/link/Selection.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/Invocation.java,
+src/main/java/annotate4j/classfile/manipulator/link/Selection.java
 **Purpose:** `Linker.invocations(entry)` gives every instruction of a file that invokes a
   method with the member reference it addresses; `Linker.selection(view, site)` says what
   a {@code invokevirtual} or an {@code invokeinterface} selects in a view for every class
@@ -581,8 +581,8 @@ public boolean isIndefinite()
 ```
 
 ### Usage — one use of a member
-**File:** src/main/java/annotate4j/classfile/link/Usage.java,
-src/main/java/annotate4j/classfile/link/UsageKind.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/Usage.java,
+src/main/java/annotate4j/classfile/manipulator/link/UsageKind.java
 **Purpose:** what `Linker.uses(MemberKey)` returns: how a place uses a member, where, and —
 for a use the rules of the specification decide — in which view, and for a selection on
 which run-time class.
@@ -626,7 +626,7 @@ public List<Usage> uses(MemberKey member)
 ```
 
 ### mentions — where a class is named
-**File:** src/main/java/annotate4j/classfile/link/UsageIndex.java (through `Linker.mentions`)
+**File:** src/main/java/annotate4j/classfile/manipulator/link/UsageIndex.java (through `Linker.mentions`)
 **Purpose:** every site that names a class: a {@code CONSTANT_Class_info} entry — through
 any field or instruction that holds its index, an array of the class included — a
 descriptor that contains it, and a signature that names it by its full binary name or as
@@ -664,11 +664,11 @@ a candidate set, and the request is refused with `E-EXTERNAL-OVERRIDE` or
 `E-AMBIGUOUS-RESOLUTION`: the mechanism never renames a phantom.
 
 ### LinkSnapshot — the state of every reference, to compare
-**File:** src/main/java/annotate4j/classfile/link/LinkSnapshot.java,
-src/main/java/annotate4j/classfile/link/SiteRef.java,
-src/main/java/annotate4j/classfile/link/ResolutionState.java,
-src/main/java/annotate4j/classfile/link/SelectionState.java,
-src/main/java/annotate4j/classfile/link/UsageState.java
+**File:** src/main/java/annotate4j/classfile/manipulator/link/LinkSnapshot.java,
+src/main/java/annotate4j/classfile/manipulator/link/SiteRef.java,
+src/main/java/annotate4j/classfile/manipulator/link/ResolutionState.java,
+src/main/java/annotate4j/classfile/manipulator/link/SelectionState.java,
+src/main/java/annotate4j/classfile/manipulator/link/UsageState.java
 **Purpose:** the state of every reference, every invocation and every use at one version
 stamp, as plain data: no live object of the linker, so the state a linker finds after a
   renaming can be compared with the state before it.
@@ -848,53 +848,53 @@ public List<RenameProblem> problems(ClassFileEntry entry)
 ## Source Files
 
 ### Main
-- src/main/java/annotate4j/classfile/link/SiteKind.java - the kinds of a `u2` field of the model
-- src/main/java/annotate4j/classfile/link/SiteTable.java - the table of the kinds and its self-check against the type graph
-- src/main/java/annotate4j/classfile/link/Linker.java - the linker of a class space
-- src/main/java/annotate4j/classfile/link/InstanceWalker.java - the walk over a loaded model
-- src/main/java/annotate4j/classfile/link/ReferenceSite.java - a place where an index is stored
-- src/main/java/annotate4j/classfile/link/SiteAddress.java - the path to a structure and its address
-- src/main/java/annotate4j/classfile/link/FileSites.java - the sites, the roles, the consumers, the uses and the opaque attributes of one class file
+- src/main/java/annotate4j/classfile/manipulator/link/SiteKind.java - the kinds of a `u2` field of the model
+- src/main/java/annotate4j/classfile/manipulator/link/SiteTable.java - the table of the kinds and its self-check against the type graph
+- src/main/java/annotate4j/classfile/manipulator/link/Linker.java - the linker of a class space
+- src/main/java/annotate4j/classfile/manipulator/link/InstanceWalker.java - the walk over a loaded model
+- src/main/java/annotate4j/classfile/manipulator/link/ReferenceSite.java - a place where an index is stored
+- src/main/java/annotate4j/classfile/manipulator/link/SiteAddress.java - the path to a structure and its address
+- src/main/java/annotate4j/classfile/manipulator/link/FileSites.java - the sites, the roles, the consumers, the uses and the opaque attributes of one class file
 - src/main/java/annotate4j/classfile/rename/RenameProblem.java - a problem of the renaming: code, severity, message, location
-- src/main/java/annotate4j/classfile/link/ExternalDeclarationProvider.java - where the classes outside the space are read
-- src/main/java/annotate4j/classfile/link/PlatformExternalDeclarationProvider.java - the platform classes of the running virtual machine
-- src/main/java/annotate4j/classfile/link/ExternalClass.java - a class or an interface outside the space, and its builder
-- src/main/java/annotate4j/classfile/link/ExternalMember.java - a field, a method or a constructor of such a class
-- src/main/java/annotate4j/classfile/link/AccessFlags.java - the `ACC_*` flags
-- src/main/java/annotate4j/classfile/link/RuntimeView.java - the files a virtual machine may run a multi-release jar with
-- src/main/java/annotate4j/classfile/link/EntryInfo.java - what a class file declares
-- src/main/java/annotate4j/classfile/link/Supertypes.java - the flags, the superclass and the interfaces of a class as one file declares them
-- src/main/java/annotate4j/classfile/link/Resolver.java - the lookup of section 5.4.3 in the hierarchy of a view
-- src/main/java/annotate4j/classfile/link/OverrideRules.java - the one rule of section 5.4.5, whether a method can override another
-- src/main/java/annotate4j/classfile/link/OverrideContext.java - what the rule of overriding needs to know about the classes
-- src/main/java/annotate4j/classfile/link/Resolution.java - what a member reference means in a view
-- src/main/java/annotate4j/classfile/link/RefKind.java - field, method or interface method reference
-- src/main/java/annotate4j/classfile/link/MemberKey.java - the logical and the physical key of a member
-- src/main/java/annotate4j/classfile/link/Declaration.java - a member declared in a file of the space
-- src/main/java/annotate4j/classfile/link/LogicalMember.java - a member of the space across its multi-release files
-- src/main/java/annotate4j/classfile/link/Invocation.java - an instruction that invokes a method
-- src/main/java/annotate4j/classfile/link/Selection.java - what a virtual invocation selects in a view
-- src/main/java/annotate4j/classfile/link/UsageIndex.java - the index of what the space names and uses, in one order
-- src/main/java/annotate4j/classfile/link/Usage.java - one use of a member
-- src/main/java/annotate4j/classfile/link/UsageKind.java - how a place uses a member
-- src/main/java/annotate4j/classfile/link/LinkSnapshot.java - the state of every reference, to compare
-- src/main/java/annotate4j/classfile/link/SiteRef.java - the coordinates of a place
-- src/main/java/annotate4j/classfile/link/ResolutionState.java - the state of a reference
-- src/main/java/annotate4j/classfile/link/SelectionState.java - the state of a virtual invocation
-- src/main/java/annotate4j/classfile/link/UsageState.java - one use in the snapshot
+- src/main/java/annotate4j/classfile/manipulator/link/ExternalDeclarationProvider.java - where the classes outside the space are read
+- src/main/java/annotate4j/classfile/manipulator/link/PlatformExternalDeclarationProvider.java - the platform classes of the running virtual machine
+- src/main/java/annotate4j/classfile/manipulator/link/ExternalClass.java - a class or an interface outside the space, and its builder
+- src/main/java/annotate4j/classfile/manipulator/link/ExternalMember.java - a field, a method or a constructor of such a class
+- src/main/java/annotate4j/classfile/manipulator/link/AccessFlags.java - the `ACC_*` flags
+- src/main/java/annotate4j/classfile/manipulator/link/RuntimeView.java - the files a virtual machine may run a multi-release jar with
+- src/main/java/annotate4j/classfile/manipulator/link/EntryInfo.java - what a class file declares
+- src/main/java/annotate4j/classfile/manipulator/link/Supertypes.java - the flags, the superclass and the interfaces of a class as one file declares them
+- src/main/java/annotate4j/classfile/manipulator/link/Resolver.java - the lookup of section 5.4.3 in the hierarchy of a view
+- src/main/java/annotate4j/classfile/manipulator/link/OverrideRules.java - the one rule of section 5.4.5, whether a method can override another
+- src/main/java/annotate4j/classfile/manipulator/link/OverrideContext.java - what the rule of overriding needs to know about the classes
+- src/main/java/annotate4j/classfile/manipulator/link/Resolution.java - what a member reference means in a view
+- src/main/java/annotate4j/classfile/manipulator/link/RefKind.java - field, method or interface method reference
+- src/main/java/annotate4j/classfile/manipulator/link/MemberKey.java - the logical and the physical key of a member
+- src/main/java/annotate4j/classfile/manipulator/link/Declaration.java - a member declared in a file of the space
+- src/main/java/annotate4j/classfile/manipulator/link/LogicalMember.java - a member of the space across its multi-release files
+- src/main/java/annotate4j/classfile/manipulator/link/Invocation.java - an instruction that invokes a method
+- src/main/java/annotate4j/classfile/manipulator/link/Selection.java - what a virtual invocation selects in a view
+- src/main/java/annotate4j/classfile/manipulator/link/UsageIndex.java - the index of what the space names and uses, in one order
+- src/main/java/annotate4j/classfile/manipulator/link/Usage.java - one use of a member
+- src/main/java/annotate4j/classfile/manipulator/link/UsageKind.java - how a place uses a member
+- src/main/java/annotate4j/classfile/manipulator/link/LinkSnapshot.java - the state of every reference, to compare
+- src/main/java/annotate4j/classfile/manipulator/link/SiteRef.java - the coordinates of a place
+- src/main/java/annotate4j/classfile/manipulator/link/ResolutionState.java - the state of a reference
+- src/main/java/annotate4j/classfile/manipulator/link/SelectionState.java - the state of a virtual invocation
+- src/main/java/annotate4j/classfile/manipulator/link/UsageState.java - one use in the snapshot
 - src/main/java/annotate4j/classfile/manipulator/space/ClassSpace.java - `linker()` gives the linker of the current stamp
 - src/main/java/annotate4j/classfile/validation/ValidationContext.java - `of(ClassFile)`: the addresses for the linker
 
 ### Tests
-- src/test/java/annotate4j/classfile/link/SiteTableTest.java - TestNG test: the table field by field, the scope of the self-check, a table without a row, the zero indexes
-- src/test/java/annotate4j/classfile/link/ReferenceSiteTest.java - TestNG test: the sites of a compiled class, the addresses through nested structures, the operands of the instructions, the two kinds of a constant of an annotation element, the zero indexes
-- src/test/java/annotate4j/classfile/link/RolesTest.java - TestNG test: the roles of the texts of a compiled class and of the shared entries of the fixtures, the consumers of a NameAndType, the uses of a String, the opaque attributes
-- src/test/java/annotate4j/classfile/link/ExternalDeclarationProviderTest.java - TestNG test: the platform provider, the constructors, the signature-polymorphic methods, the unknown classes, the arrays, the deterministic provider
-- src/test/java/annotate4j/classfile/link/FixedExternals.java - the deterministic provider of the tests
-- src/test/java/annotate4j/classfile/link/RuntimeViewTest.java - TestNG test: the views of a multi-release jar built from sources per release, a base caller with a versioned callee, a member that diverges between the versions
-- src/test/java/annotate4j/classfile/link/ResolutionTest.java - TestNG test: the rules of the field, method and interface method lookup, candidate sets, signature-polymorphic methods, arrays, and the selection of a virtual invocation
+- src/test/java/annotate4j/classfile/manipulator/link/SiteTableTest.java - TestNG test: the table field by field, the scope of the self-check, a table without a row, the zero indexes
+- src/test/java/annotate4j/classfile/manipulator/link/ReferenceSiteTest.java - TestNG test: the sites of a compiled class, the addresses through nested structures, the operands of the instructions, the two kinds of a constant of an annotation element, the zero indexes
+- src/test/java/annotate4j/classfile/manipulator/link/RolesTest.java - TestNG test: the roles of the texts of a compiled class and of the shared entries of the fixtures, the consumers of a NameAndType, the uses of a String, the opaque attributes
+- src/test/java/annotate4j/classfile/manipulator/link/ExternalDeclarationProviderTest.java - TestNG test: the platform provider, the constructors, the signature-polymorphic methods, the unknown classes, the arrays, the deterministic provider
+- src/test/java/annotate4j/classfile/manipulator/link/FixedExternals.java - the deterministic provider of the tests
+- src/test/java/annotate4j/classfile/manipulator/link/RuntimeViewTest.java - TestNG test: the views of a multi-release jar built from sources per release, a base caller with a versioned callee, a member that diverges between the versions
+- src/test/java/annotate4j/classfile/manipulator/link/ResolutionTest.java - TestNG test: the rules of the field, method and interface method lookup, candidate sets, signature-polymorphic methods, arrays, and the selection of a virtual invocation
 - src/test/java/annotate4j/classfile/tests/corpus/ResolutionCorpusTest.java - TestNG test over the corpus: the four outcomes against the numbers of the audit, every file resolved in every view that selects it, the multi-release members of jackson-core
-- src/test/java/annotate4j/classfile/link/UsageIndexTest.java - TestNG test: the mentions of a class against an independent walk and with the suffix form of a signature, the uses of a method declared in an ancestor, annotation elements, an enclosing method, a dynamic call site, the snapshot and its renaming, a file with an unreadable code[]
+- src/test/java/annotate4j/classfile/manipulator/link/UsageIndexTest.java - TestNG test: the mentions of a class against an independent walk and with the suffix form of a signature, the uses of a method declared in an ancestor, annotation elements, an enclosing method, a dynamic call site, the snapshot and its renaming, a file with an unreadable code[]
 - src/test/java/annotate4j/classfile/tests/corpus/UsageIndexCorpusTest.java - TestNG test over the corpus: the index is deterministic and agrees with the linker on three artifacts
 - src/test/java/annotate4j/classfile/tests/corpus/SiteOracle.java - the independent walk: every index field, structure by structure
 - src/test/java/annotate4j/classfile/tests/corpus/LinkerCorpusTest.java - TestNG test over the corpus: the linker over every source, its sites against the oracle, the member names that are strings against the numbers of the audit
@@ -904,4 +904,4 @@ public List<RenameProblem> problems(ClassFileEntry entry)
 ---
 
 *Last updated: 2026-12-11*
-*Areas: annotate4j.classfile.link, annotate4j.classfile.rename, annotate4j.classfile.manipulator.space, annotate4j.classfile.validation*
+*Areas: annotate4j.classfile.manipulator.link, annotate4j.classfile.rename, annotate4j.classfile.manipulator.space, annotate4j.classfile.validation*

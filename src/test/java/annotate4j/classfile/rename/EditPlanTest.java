@@ -363,7 +363,7 @@ public class EditPlanTest {
         String longName = "n/" + "b".repeat(65498);
         Assert.assertTrue(longName.length() < 65535, "ASCII: as many bytes as characters");
         Assert.assertTrue(space.linker().file(RenameFixtures.entry(space, "p/C")).sites().stream()
-                .anyMatch(site -> site.kind() == annotate4j.classfile.link.SiteKind.SIGNATURE), "the class has a signature");
+                .anyMatch(site -> site.kind() == annotate4j.classfile.manipulator.link.SiteKind.SIGNATURE), "the class has a signature");
 
         Renamer renamer = new Renamer(space, RenameOptions.defaults());
         renamer.renameClass("x/Y", longName);

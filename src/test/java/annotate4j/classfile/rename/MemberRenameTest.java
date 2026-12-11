@@ -2,8 +2,8 @@ package annotate4j.classfile.rename;
 
 import annotate4j.classfile.ClassFileFixtures;
 import annotate4j.classfile.JarFixtures;
-import annotate4j.classfile.link.ExternalDeclarationProvider;
-import annotate4j.classfile.link.FixedExternals;
+import annotate4j.classfile.manipulator.link.ExternalDeclarationProvider;
+import annotate4j.classfile.manipulator.link.FixedExternals;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.structure.ClassFile;
@@ -702,7 +702,7 @@ public class MemberRenameTest {
         // the reference of go() has both as its candidates: the linker says so
         ClassFileEntry use = RenameFixtures.entry(space, "p/Use");
         boolean candidates = space.linker().resolutions(use).stream()
-                .anyMatch(resolution -> resolution.status() == annotate4j.classfile.link.Resolution.Status.CANDIDATES
+                .anyMatch(resolution -> resolution.status() == annotate4j.classfile.manipulator.link.Resolution.Status.CANDIDATES
                         && resolution.targets().size() == 2);
         Assert.assertTrue(candidates, "the reference has two candidates: one of the space and one outside it");
         Renamer renamer = new Renamer(space, RenameOptions.defaults());

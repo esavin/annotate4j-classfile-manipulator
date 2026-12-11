@@ -236,8 +236,8 @@ positions a pool holds.
 - src/test/java/annotate4j/classfile/pool/PoolEditorUndoTest.java - TestNG test: the undo log after a sequence of every kind of edit, and the rollback after an operation that fails in the middle of a sequence
 - src/test/java/annotate4j/classfile/pool/FullPool.java - the fixture of a full pool, built byte by byte
 - src/test/java/annotate4j/classfile/tests/corpus/PoolEditorCorpusTest.java - TestNG test over the corpus: every class entry and every type text of 1 297 class files of snakeyaml, jackson-core and guava set to what it already says, every other text refused, a descriptor really changed and found again, and the source written back after the undo
-- src/main/java/annotate4j/classfile/link/FileSites.java - what the linker found in a class file: the roles the editor is created with
-- src/main/java/annotate4j/classfile/link/ReferenceSite.java - the site `redirect` points at another entry
+- src/main/java/annotate4j/classfile/manipulator/link/FileSites.java - what the linker found in a class file: the roles the editor is created with
+- src/main/java/annotate4j/classfile/manipulator/link/ReferenceSite.java - the site `redirect` points at another entry
 - src/main/java/annotate4j/classfile/utils/ModifiedUtf8.java - the encoding of the texts the editor writes
 
 ---

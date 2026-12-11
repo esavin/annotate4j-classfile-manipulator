@@ -1,10 +1,10 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.LinkSnapshot;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.ResolutionState;
-import annotate4j.classfile.link.SiteRef;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.ResolutionState;
+import annotate4j.classfile.manipulator.link.SiteRef;
 import annotate4j.classfile.utils.Descriptors;
 
 import java.util.ArrayList;

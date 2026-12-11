@@ -1,16 +1,16 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.AccessFlags;
-import annotate4j.classfile.link.FileSites;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.OverrideRules;
-import annotate4j.classfile.link.RefKind;
-import annotate4j.classfile.link.ReferenceSite;
-import annotate4j.classfile.link.Resolution;
-import annotate4j.classfile.link.RuntimeView;
-import annotate4j.classfile.link.SiteKind;
-import annotate4j.classfile.link.Supertypes;
+import annotate4j.classfile.manipulator.link.AccessFlags;
+import annotate4j.classfile.manipulator.link.FileSites;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.OverrideRules;
+import annotate4j.classfile.manipulator.link.RefKind;
+import annotate4j.classfile.manipulator.link.ReferenceSite;
+import annotate4j.classfile.manipulator.link.Resolution;
+import annotate4j.classfile.manipulator.link.RuntimeView;
+import annotate4j.classfile.manipulator.link.SiteKind;
+import annotate4j.classfile.manipulator.link.Supertypes;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.manipulator.space.ClassSpace;

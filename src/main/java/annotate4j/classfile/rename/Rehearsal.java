@@ -2,14 +2,14 @@ package annotate4j.classfile.rename;
 
 import annotate4j.classfile.dump.EntrySizeDumpBuilder;
 import annotate4j.classfile.loader.EntrySizeSupportLoader;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.LinkSnapshot;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.Resolution;
-import annotate4j.classfile.link.ResolutionState;
-import annotate4j.classfile.link.SelectionState;
-import annotate4j.classfile.link.SiteRef;
-import annotate4j.classfile.link.UsageState;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.Resolution;
+import annotate4j.classfile.manipulator.link.ResolutionState;
+import annotate4j.classfile.manipulator.link.SelectionState;
+import annotate4j.classfile.manipulator.link.SiteRef;
+import annotate4j.classfile.manipulator.link.UsageState;
 import annotate4j.classfile.pool.PoolEditor;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
@@ -139,7 +139,7 @@ final class Rehearsal {
     private static LinkSnapshot.MemberMapping classesOnly(ClassRenames names) {
         return new LinkSnapshot.MemberMapping() {
             @Override
-            public MemberKey map(MemberKey key, annotate4j.classfile.link.SiteRef site, int runtime) {
+            public MemberKey map(MemberKey key, annotate4j.classfile.manipulator.link.SiteRef site, int runtime) {
                 MemberKey renamed = MemberKey.of(owner(key.owner(), names), key.name(),
                         Descriptors.rewrite(key.descriptor(), names.function()).orElse(key.descriptor()));
                 return key.isPhysical() ? renamed.in(key.entryVersion()) : renamed;
@@ -240,7 +240,7 @@ final class Rehearsal {
             if (foundUsages.contains(wanted) || changed.contains(place(wanted.site()))) {
                 continue;
             }
-            problems.add(new RenameProblem(wanted.kind() == annotate4j.classfile.link.UsageKind.SELECTION
+            problems.add(new RenameProblem(wanted.kind() == annotate4j.classfile.manipulator.link.UsageKind.SELECTION
                     ? RenameProblem.SELECTION_CHANGED : RenameProblem.RESOLUTION_CHANGED, RenameProblem.Severity.ERROR,
                     "the use of " + wanted.member() + " of the kind " + wanted.kind() + " at this place is not among the uses the"
                             + " final state has", address(linker, names, wanted.site())));

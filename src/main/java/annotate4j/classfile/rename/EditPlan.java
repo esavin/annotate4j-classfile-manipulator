@@ -1,10 +1,10 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.FileSites;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.ReferenceSite;
-import annotate4j.classfile.link.SiteKind;
+import annotate4j.classfile.manipulator.link.FileSites;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.ReferenceSite;
+import annotate4j.classfile.manipulator.link.SiteKind;
 import annotate4j.classfile.pool.PoolEditor;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
@@ -298,7 +298,7 @@ final class EditPlan {
      * {@code CONSTANT_NameAndType_info} entries — the name entry of one all its consumers
      * want alike is wished for, one the consumers disagree on is copied.
      */
-    private static void memberWishes(annotate4j.classfile.link.Linker linker, ClassFileEntry entry, FileSites sites,
+    private static void memberWishes(annotate4j.classfile.manipulator.link.Linker linker, ClassFileEntry entry, FileSites sites,
                                      List<ReferenceSite> all, Map<ReferenceSite, Integer> positions,
                                      List<ConstantPoolItem> pool, ClassRenames names, MemberRenames members,
                                      Map<Integer, List<Texts.Wish>> wishes, List<NameAndTypeCopy> natCopies,
@@ -331,7 +331,7 @@ final class EditPlan {
         }
         // the NameAndType entries: the name each consumer wants
         Map<Integer, List<List<MemberKey>>> targetsByPoolIndex = new HashMap<Integer, List<List<MemberKey>>>();
-        for (annotate4j.classfile.link.Resolution resolution : linker.resolutions(entry)) {
+        for (annotate4j.classfile.manipulator.link.Resolution resolution : linker.resolutions(entry)) {
             targetsByPoolIndex.computeIfAbsent(resolution.poolIndex(), key -> new ArrayList<List<MemberKey>>())
                     .add(resolution.targets());
         }
@@ -962,7 +962,7 @@ final class EditPlan {
      *
      * @return the expected state
      */
-    annotate4j.classfile.link.LinkSnapshot expectedState() {
+    annotate4j.classfile.manipulator.link.LinkSnapshot expectedState() {
         return Rehearsal.expectedState(linker, names, members);
     }
 

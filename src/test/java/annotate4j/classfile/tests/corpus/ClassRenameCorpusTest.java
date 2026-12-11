@@ -1,6 +1,6 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
 import annotate4j.classfile.rename.RenameChange;
 import annotate4j.classfile.rename.RenameOptions;
 import annotate4j.classfile.rename.RenameOracles;

@@ -425,8 +425,8 @@ refused or reported by the codes above, never silently skipped:
 - src/main/java/annotate4j/classfile/rename/ResourceWarnings.java - the service files, the manifest, the resources, the module descriptors and the multi-release manifest that are left as they are and reported
 - src/main/java/annotate4j/classfile/manipulator/space/MultiReleaseManifest.java - whether the manifest of the entries makes the jar multi-release
 - src/main/java/annotate4j/classfile/rename/RenameOracles.java - the oracles of a renaming over the written jar: the validator, the stale types, the references inside the jar, the bytes, the virtual machine, the state of the references
-- src/main/java/annotate4j/classfile/link/OverrideRules.java - the one rule of section 5.4.5, asked of the resolver and of both worlds of a renaming
-- src/main/java/annotate4j/classfile/link/OverrideContext.java - what the rule of overriding needs to know about the classes
+- src/main/java/annotate4j/classfile/manipulator/link/OverrideRules.java - the one rule of section 5.4.5, asked of the resolver and of both worlds of a renaming
+- src/main/java/annotate4j/classfile/manipulator/link/OverrideContext.java - what the rule of overriding needs to know about the classes
 - src/main/java/annotate4j/classfile/rename/EditPlan.java - the plan of a set of requests
 - src/main/java/annotate4j/classfile/rename/FilePlan.java - the change of one class file
 - src/main/java/annotate4j/classfile/rename/Texts.java - what a site that reads a text as a type is to say: class names, descriptors, signatures

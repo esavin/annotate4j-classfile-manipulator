@@ -2,10 +2,10 @@ package annotate4j.classfile.rename;
 
 import annotate4j.classfile.dump.EntrySizeDumpBuilder;
 import annotate4j.classfile.loader.EntrySizeSupportLoader;
-import annotate4j.classfile.link.LinkSnapshot;
-import annotate4j.classfile.link.MemberKey;
+import annotate4j.classfile.manipulator.link.LinkSnapshot;
+import annotate4j.classfile.manipulator.link.MemberKey;
 import annotate4j.classfile.utils.Descriptors;
-import annotate4j.classfile.link.ReferenceSite;
+import annotate4j.classfile.manipulator.link.ReferenceSite;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.manipulator.space.StoredEntry;

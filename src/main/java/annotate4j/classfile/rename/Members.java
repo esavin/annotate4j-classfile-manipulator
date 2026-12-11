@@ -1,13 +1,13 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.link.AccessFlags;
-import annotate4j.classfile.link.Declaration;
-import annotate4j.classfile.link.ExternalClass;
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.LogicalMember;
-import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.link.ReferenceSite;
-import annotate4j.classfile.link.RuntimeView;
+import annotate4j.classfile.manipulator.link.AccessFlags;
+import annotate4j.classfile.manipulator.link.Declaration;
+import annotate4j.classfile.manipulator.link.ExternalClass;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.LogicalMember;
+import annotate4j.classfile.manipulator.link.MemberKey;
+import annotate4j.classfile.manipulator.link.ReferenceSite;
+import annotate4j.classfile.manipulator.link.RuntimeView;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.structure.Field;
@@ -409,7 +409,7 @@ final class Members {
         if (key.name().equals("main") && key.descriptor().equals("([Ljava/lang/String;)V")) {
             return "an application is started by its main method, which the launcher finds by its name";
         }
-        if (declaration.has(annotate4j.classfile.link.AccessFlags.NATIVE)) {
+        if (declaration.has(annotate4j.classfile.manipulator.link.AccessFlags.NATIVE)) {
             return "a native method is bound to the function of its binary name, which the loader spells from"
                     + " the name of its class and of the method";
         }
@@ -830,7 +830,7 @@ final class Members {
                 if (outside == null) {
                     continue;       // named in the unknown classes below
                 }
-                for (annotate4j.classfile.link.ExternalMember declared : outside.members()) {
+                for (annotate4j.classfile.manipulator.link.ExternalMember declared : outside.members()) {
                     if (declared.isMethod() && declared.name().equals(seed.name())
                             && !declared.has(AccessFlags.PRIVATE) && !declared.has(AccessFlags.STATIC)) {
                         external.add(new RenameProblem(RenameProblem.EXTERNAL_OVERRIDE, RenameProblem.Severity.ERROR,

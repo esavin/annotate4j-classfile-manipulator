@@ -653,8 +653,8 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
 - src/main/java/annotate4j/classfile/rename/ResourceWarnings.java - what is left outside the class files and reported
 - src/main/java/annotate4j/classfile/manipulator/space/MultiReleaseManifest.java - whether the manifest makes the jar multi-release
 - src/main/java/annotate4j/classfile/rename/RenameOracles.java - the oracles of a renaming over the written jar
-- src/main/java/annotate4j/classfile/link/OverrideRules.java - the one rule of section 5.4.5
-- src/main/java/annotate4j/classfile/link/OverrideContext.java - what the rule of overriding asks of the classes
+- src/main/java/annotate4j/classfile/manipulator/link/OverrideRules.java - the one rule of section 5.4.5
+- src/main/java/annotate4j/classfile/manipulator/link/OverrideContext.java - what the rule of overriding asks of the classes
 - src/main/java/annotate4j/classfile/rename/EditPlan.java - the plan of a set of requests
 - src/main/java/annotate4j/classfile/rename/FilePlan.java - the change of one class file
 - src/main/java/annotate4j/classfile/rename/Texts.java - what a site that reads a text as a type is to say
@@ -690,4 +690,4 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
 ---
 
 *Last updated: 2026-12-09*
-*Areas: annotate4j.classfile.utils, annotate4j.classfile.rename, annotate4j.classfile.link, annotate4j.classfile.manipulator.space*
+*Areas: annotate4j.classfile.utils, annotate4j.classfile.rename, annotate4j.classfile.manipulator.link, annotate4j.classfile.manipulator.space*

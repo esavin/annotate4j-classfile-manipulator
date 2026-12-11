@@ -1,7 +1,7 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.link.Linker;
-import annotate4j.classfile.link.Resolution;
+import annotate4j.classfile.manipulator.link.Linker;
+import annotate4j.classfile.manipulator.link.Resolution;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import org.testng.Assert;
