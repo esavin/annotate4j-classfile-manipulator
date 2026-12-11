@@ -5,8 +5,8 @@ import annotate4j.classfile.rename.RenameOptions;
 import annotate4j.classfile.rename.RenameProblem;
 import annotate4j.classfile.rename.RenameReport;
 import annotate4j.classfile.rename.Renamer;
-import annotate4j.classfile.space.ClassNode;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassNode;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 

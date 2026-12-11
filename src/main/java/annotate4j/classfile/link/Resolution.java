@@ -1,6 +1,6 @@
 package annotate4j.classfile.link;
 
-import annotate4j.classfile.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
 
 import java.util.List;
 

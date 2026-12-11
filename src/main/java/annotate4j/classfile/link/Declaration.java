@@ -1,6 +1,6 @@
 package annotate4j.classfile.link;
 
-import annotate4j.classfile.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
 
 /**
  * A field or a method declared in a file of the class space: the physical key of the

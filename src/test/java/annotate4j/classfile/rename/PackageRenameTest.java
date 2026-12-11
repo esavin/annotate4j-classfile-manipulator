@@ -1,6 +1,6 @@
 package annotate4j.classfile.rename;
 
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.structure.ClassFile;
 import org.testng.Assert;
 import org.testng.annotations.Test;

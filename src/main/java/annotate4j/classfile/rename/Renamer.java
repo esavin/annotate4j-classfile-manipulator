@@ -4,8 +4,8 @@ import annotate4j.classfile.link.ExternalDeclarationProvider;
 import annotate4j.classfile.link.Linker;
 import annotate4j.classfile.pool.PoolEditor;
 import annotate4j.classfile.link.MemberKey;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -175,7 +175,7 @@ public final class Renamer {
      * @param newName    the new name of the method
      * @return this renamer
      */
-    public Renamer renameMethod(annotate4j.classfile.space.ClassFileEntry entry, String name, String descriptor,
+    public Renamer renameMethod(annotate4j.classfile.manipulator.space.ClassFileEntry entry, String name, String descriptor,
                                 String newName) {
         Objects.requireNonNull(entry, "entry");
         Objects.requireNonNull(name, "name");
@@ -221,7 +221,7 @@ public final class Renamer {
      * @param newName    the new name of the field
      * @return this renamer
      */
-    public Renamer renameField(annotate4j.classfile.space.ClassFileEntry entry, String name, String descriptor,
+    public Renamer renameField(annotate4j.classfile.manipulator.space.ClassFileEntry entry, String name, String descriptor,
                                String newName) {
         Objects.requireNonNull(entry, "entry");
         Objects.requireNonNull(name, "name");

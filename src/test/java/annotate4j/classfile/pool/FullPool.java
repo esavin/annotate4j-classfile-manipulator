@@ -1,7 +1,7 @@
 package annotate4j.classfile.pool;
 
 import annotate4j.classfile.ClassFileFixtures;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;

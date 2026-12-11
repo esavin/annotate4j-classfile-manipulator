@@ -3,8 +3,8 @@ package annotate4j.classfile.rename;
 import annotate4j.classfile.link.ExternalClass;
 import annotate4j.classfile.link.Linker;
 import annotate4j.classfile.link.Supertypes;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassNode;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
 
 import java.util.ArrayDeque;
 import java.util.Deque;

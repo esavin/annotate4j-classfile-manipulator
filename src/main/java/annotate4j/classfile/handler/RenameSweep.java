@@ -1,7 +1,7 @@
 package annotate4j.classfile.handler;
 
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.link.LinkSnapshot;
 import annotate4j.classfile.rename.RenameChange;
 import annotate4j.classfile.rename.RenameOptions;
@@ -9,8 +9,8 @@ import annotate4j.classfile.rename.RenameOracles;
 import annotate4j.classfile.rename.RenameProblem;
 import annotate4j.classfile.rename.RenameReport;
 import annotate4j.classfile.rename.Renamer;
-import annotate4j.classfile.space.ClassNode;
-import annotate4j.classfile.space.StoredEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
+import annotate4j.classfile.manipulator.space.StoredEntry;
 import annotate4j.classfile.structure.Field;
 import annotate4j.classfile.structure.Method;
 import annotate4j.classfile.structure.constantpool.ConstantPoolItem;
@@ -82,7 +82,7 @@ import java.util.zip.ZipFile;
  * it is and diagnosed. The summary on stdout ends with {@code RESULT: OK} or
  * {@code RESULT: FAILURES=<n>}, where n is the number of failures; the exit code is 0 or
  * 1, and 2 for a bad command line. What the round trip compares is what the writer
- * promises (see {@link annotate4j.classfile.space.JarWriter}): the names of the entries
+ * promises (see {@link annotate4j.classfile.manipulator.space.JarWriter}): the names of the entries
  * and their order, the unpacked content, the time to the second, the comment and the
  * directory flag — never the compressed bytes.
  * <p>
@@ -149,7 +149,7 @@ public class RenameSweep {
     interface Hook {
 
         /** Called after the renaming of a jar was applied, before the jar is written. */
-        default void afterRenaming(annotate4j.classfile.space.ClassSpace space, java.util.Map<String, String> classes) {
+        default void afterRenaming(annotate4j.classfile.manipulator.space.ClassSpace space, java.util.Map<String, String> classes) {
         }
     }
 

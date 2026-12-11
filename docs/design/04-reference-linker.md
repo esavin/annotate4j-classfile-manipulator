@@ -882,7 +882,7 @@ public List<RenameProblem> problems(ClassFileEntry entry)
 - src/main/java/annotate4j/classfile/link/ResolutionState.java - the state of a reference
 - src/main/java/annotate4j/classfile/link/SelectionState.java - the state of a virtual invocation
 - src/main/java/annotate4j/classfile/link/UsageState.java - one use in the snapshot
-- src/main/java/annotate4j/classfile/space/ClassSpace.java - `linker()` gives the linker of the current stamp
+- src/main/java/annotate4j/classfile/manipulator/space/ClassSpace.java - `linker()` gives the linker of the current stamp
 - src/main/java/annotate4j/classfile/validation/ValidationContext.java - `of(ClassFile)`: the addresses for the linker
 
 ### Tests
@@ -904,4 +904,4 @@ public List<RenameProblem> problems(ClassFileEntry entry)
 ---
 
 *Last updated: 2026-12-11*
-*Areas: annotate4j.classfile.link, annotate4j.classfile.rename, annotate4j.classfile.space, annotate4j.classfile.validation*
+*Areas: annotate4j.classfile.link, annotate4j.classfile.rename, annotate4j.classfile.manipulator.space, annotate4j.classfile.validation*

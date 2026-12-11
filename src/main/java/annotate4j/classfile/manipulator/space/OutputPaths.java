@@ -1,4 +1,4 @@
-package annotate4j.classfile.space;
+package annotate4j.classfile.manipulator.space;
 
 import java.util.OptionalInt;
 

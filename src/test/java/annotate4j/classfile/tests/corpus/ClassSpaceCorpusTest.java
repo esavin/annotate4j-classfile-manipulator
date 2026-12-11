@@ -1,8 +1,8 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassNode;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.structure.Field;
 import annotate4j.classfile.structure.constantpool.Utf8Info;
 import org.testng.Assert;

@@ -7,8 +7,8 @@ import annotate4j.classfile.link.Resolution;
 import annotate4j.classfile.link.ResolutionState;
 import annotate4j.classfile.link.SelectionState;
 import annotate4j.classfile.link.SiteRef;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 

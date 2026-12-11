@@ -651,7 +651,7 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
 - src/main/java/annotate4j/classfile/rename/Lambdas.java - the bootstrap methods of the lambdas and of the records
 - src/main/java/annotate4j/classfile/rename/StringConstants.java - the string constants that spell an old name
 - src/main/java/annotate4j/classfile/rename/ResourceWarnings.java - what is left outside the class files and reported
-- src/main/java/annotate4j/classfile/space/MultiReleaseManifest.java - whether the manifest makes the jar multi-release
+- src/main/java/annotate4j/classfile/manipulator/space/MultiReleaseManifest.java - whether the manifest makes the jar multi-release
 - src/main/java/annotate4j/classfile/rename/RenameOracles.java - the oracles of a renaming over the written jar
 - src/main/java/annotate4j/classfile/link/OverrideRules.java - the one rule of section 5.4.5
 - src/main/java/annotate4j/classfile/link/OverrideContext.java - what the rule of overriding asks of the classes
@@ -677,7 +677,7 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
 - src/test/java/annotate4j/classfile/rename/WarningsTest.java - TestNG test: the string constants and everything left outside the class files
 - src/test/java/annotate4j/classfile/rename/RenameOraclesTest.java - TestNG test: the oracles over the written jar
 - src/test/java/annotate4j/classfile/tests/corpus/ResourceWarningsCorpusTest.java - TestNG test over the corpus: the resources of jackson-core and kotlin-stdlib
-- src/test/java/annotate4j/classfile/space/ClassSpaceVersionedModelTest.java - TestNG test: a class file of a multi-release version added by hand
+- src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceVersionedModelTest.java - TestNG test: a class file of a multi-release version added by hand
 - src/test/java/annotate4j/classfile/tests/corpus/PackageChangeCorpusTest.java - TestNG test over the corpus: one class of commons-lang3 does not move away, the whole package does
 - src/test/java/annotate4j/classfile/rename/RenameFixtures.java - class spaces for the tests of the renaming
 - src/test/java/annotate4j/classfile/utils/ModifiedUtf8Test.java - TestNG test: the decoding, against the bytes the JDK writes
@@ -690,4 +690,4 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
 ---
 
 *Last updated: 2026-12-09*
-*Areas: annotate4j.classfile.utils, annotate4j.classfile.rename, annotate4j.classfile.link, annotate4j.classfile.space*
+*Areas: annotate4j.classfile.utils, annotate4j.classfile.rename, annotate4j.classfile.link, annotate4j.classfile.manipulator.space*

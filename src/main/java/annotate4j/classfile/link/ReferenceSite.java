@@ -1,6 +1,6 @@
 package annotate4j.classfile.link;
 
-import annotate4j.classfile.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
 
 /**
  * One place of a class file where a number that can address the constant pool is stored:

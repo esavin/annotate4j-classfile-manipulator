@@ -8,8 +8,8 @@ import annotate4j.classfile.link.LogicalMember;
 import annotate4j.classfile.link.MemberKey;
 import annotate4j.classfile.link.ReferenceSite;
 import annotate4j.classfile.link.RuntimeView;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassNode;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.structure.Field;
 import annotate4j.classfile.structure.Method;
 import annotate4j.classfile.structure.attribute.Attribute;
@@ -179,7 +179,7 @@ final class Members {
                                    List<RenameProblem> problems, String kind) {
         if (request.name().equals("<init>") || request.name().equals("<clinit>")) {
             // the constructor and the class initializer: reserved whatever the file declares, even when it declares none
-            annotate4j.classfile.space.ClassNode node = linker.space().node(request.owner());
+            annotate4j.classfile.manipulator.space.ClassNode node = linker.space().node(request.owner());
             problems.add(new RenameProblem(RenameProblem.RESERVED_NAME, RenameProblem.Severity.ERROR,
                     "the method " + request.name() + " of " + request.owner() + " is the "
                             + (request.name().equals("<init>") ? "constructor" : "class initializer")
@@ -275,7 +275,7 @@ final class Members {
     private static Declaration addressedDeclaration(Linker linker, String owner, String name, String descriptor,
                                                     int version, String what, Request request,
                                                     List<RenameProblem> problems) {
-        annotate4j.classfile.space.ClassNode node = linker.space().node(owner);
+        annotate4j.classfile.manipulator.space.ClassNode node = linker.space().node(owner);
         if (node == null) {
             problems.add(new RenameProblem(RenameProblem.UNKNOWN_TARGET, RenameProblem.Severity.ERROR,
                     "the space holds no class named " + owner + ", asked by " + request.described(), request.target()));
@@ -474,7 +474,7 @@ final class Members {
 
     /** The files of the class, in the order of the node. */
     private static List<ClassFileEntry> filesOf(Linker linker, String owner) {
-        annotate4j.classfile.space.ClassNode node = linker.space().node(owner);
+        annotate4j.classfile.manipulator.space.ClassNode node = linker.space().node(owner);
         return node == null ? List.of() : node.files();
     }
 

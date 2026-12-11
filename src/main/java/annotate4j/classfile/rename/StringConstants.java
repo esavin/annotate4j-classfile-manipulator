@@ -6,7 +6,7 @@ import annotate4j.classfile.link.Linker;
 import annotate4j.classfile.link.ReferenceSite;
 import annotate4j.classfile.link.SiteKind;
 import annotate4j.classfile.link.Supertypes;
-import annotate4j.classfile.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.structure.Method;
 import annotate4j.classfile.structure.attribute.BootstrapMethod;
 import annotate4j.classfile.structure.attribute.BootstrapMethodsAttribute;

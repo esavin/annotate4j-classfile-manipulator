@@ -4,7 +4,7 @@ import annotate4j.classfile.ClassFileFixtures;
 import annotate4j.classfile.link.ReferenceSite;
 import annotate4j.classfile.link.SiteKind;
 import annotate4j.classfile.pool.PoolEditorTest.Fixture;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.structure.ClassFile;
 import annotate4j.classfile.structure.constantpool.ClassInfo;
 import annotate4j.classfile.structure.constantpool.ConstantPoolItem;

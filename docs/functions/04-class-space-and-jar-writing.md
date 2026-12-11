@@ -149,24 +149,24 @@ models and everything else as it was stored.
 - [Class File Loading and Dumping](./01-class-file-loading-and-dumping.md) - the loader every class file of a source is read with
 
 ### Source Files
-- src/main/java/annotate4j/classfile/space/ClassSpace.java - the space: sources, nodes, entries, the version stamp
-- src/main/java/annotate4j/classfile/space/ClassNode.java - one logical class or module and its files
-- src/main/java/annotate4j/classfile/space/ClassFileEntry.java - a class file of a source with its model
-- src/main/java/annotate4j/classfile/space/StoredEntry.java - an entry of a source as it was stored
-- src/main/java/annotate4j/classfile/space/ClassSpaceException.java - a source cannot become part of a space
-- src/main/java/annotate4j/classfile/space/JarWriter.java - writes the entries of a space to a jar
-- src/main/java/annotate4j/classfile/space/JarWriteReport.java - what the writer found worth reporting
-- src/main/java/annotate4j/classfile/space/OutputPaths.java - the rule a path of the output must follow so that write and read again give the same space
-- src/test/java/annotate4j/classfile/space/ClassSpaceTest.java - TestNG test: a directory, a single class file, a model added by hand
-- src/test/java/annotate4j/classfile/space/ClassSpaceVersionedModelTest.java - TestNG test: a model added by hand as the file of a multi-release version
-- src/test/java/annotate4j/classfile/space/ClassSpaceJarTest.java - TestNG test: jars, multi-release layouts, module descriptors, ambiguous paths, the order of several sources
-- src/test/java/annotate4j/classfile/space/ClassSpaceRefusalTest.java - TestNG test: duplicates, colliding paths, nameless class files, unreadable class files, a failed source leaves the space as it was, `markChanged`
+- src/main/java/annotate4j/classfile/manipulator/space/ClassSpace.java - the space: sources, nodes, entries, the version stamp
+- src/main/java/annotate4j/classfile/manipulator/space/ClassNode.java - one logical class or module and its files
+- src/main/java/annotate4j/classfile/manipulator/space/ClassFileEntry.java - a class file of a source with its model
+- src/main/java/annotate4j/classfile/manipulator/space/StoredEntry.java - an entry of a source as it was stored
+- src/main/java/annotate4j/classfile/manipulator/space/ClassSpaceException.java - a source cannot become part of a space
+- src/main/java/annotate4j/classfile/manipulator/space/JarWriter.java - writes the entries of a space to a jar
+- src/main/java/annotate4j/classfile/manipulator/space/JarWriteReport.java - what the writer found worth reporting
+- src/main/java/annotate4j/classfile/manipulator/space/OutputPaths.java - the rule a path of the output must follow so that write and read again give the same space
+- src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceTest.java - TestNG test: a directory, a single class file, a model added by hand
+- src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceVersionedModelTest.java - TestNG test: a model added by hand as the file of a multi-release version
+- src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceJarTest.java - TestNG test: jars, multi-release layouts, module descriptors, ambiguous paths, the order of several sources
+- src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceRefusalTest.java - TestNG test: duplicates, colliding paths, nameless class files, unreadable class files, a failed source leaves the space as it was, `markChanged`
 - src/test/java/annotate4j/classfile/tests/corpus/ClassSpaceCorpusTest.java - TestNG test over the artifacts: jackson-core, snakeyaml and lucene-core with their nodes and entries
-- src/test/java/annotate4j/classfile/space/JarWriterTest.java - TestNG test: a jar and a directory written back entry by entry
-- src/test/java/annotate4j/classfile/space/JarWriterChangeTest.java - TestNG test: the promised level and no further, a content-only change keeps the path, the identity of the nodes after a reload, a module descriptor keeps its path, `W-MR-MANIFEST`
-- src/test/java/annotate4j/classfile/space/JarWriterSignatureTest.java - TestNG test: a signed jar that was not changed still verifies; a changed one loses the signature files and is unsigned
-- src/test/java/annotate4j/classfile/space/JarWriterFaultTest.java - TestNG test: a model that cannot be dumped, a lost disk, a failing move, the fallback without an atomic move, writing over the source, an unusable destination
-- src/test/java/annotate4j/classfile/space/JarWriterPreflightTest.java - TestNG test: two entries under one path, a path that would change the version of a class, a zip with one name twice
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterTest.java - TestNG test: a jar and a directory written back entry by entry
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterChangeTest.java - TestNG test: the promised level and no further, a content-only change keeps the path, the identity of the nodes after a reload, a module descriptor keeps its path, `W-MR-MANIFEST`
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterSignatureTest.java - TestNG test: a signed jar that was not changed still verifies; a changed one loses the signature files and is unsigned
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterFaultTest.java - TestNG test: a model that cannot be dumped, a lost disk, a failing move, the fallback without an atomic move, writing over the source, an unusable destination
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterPreflightTest.java - TestNG test: two entries under one path, a path that would change the version of a class, a zip with one name twice
 - src/test/java/annotate4j/classfile/tests/corpus/JarWriterCorpusTest.java - TestNG test over the corpus: every artifact written back equal to itself
 - testkit/src/main/java/annotate4j/classfile/JarFixtures.java - jars for the tests, entry by entry
 - testkit/src/main/java/annotate4j/classfile/JarComparison.java - the independent comparison of two jars at the promised level
@@ -201,8 +201,8 @@ and executed by `DocumentationTest`
 matches the current public API:
 
 ```java
-import annotate4j.classfile.space.ClassSpace;
-import annotate4j.classfile.space.JarWriteReport;
+import annotate4j.classfile.manipulator.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.JarWriteReport;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -238,4 +238,4 @@ public class WriteJarExample {
 
 ---
 *Last updated: 2026-12-11*
-*Areas: annotate4j.classfile.space*
+*Areas: annotate4j.classfile.manipulator.space*

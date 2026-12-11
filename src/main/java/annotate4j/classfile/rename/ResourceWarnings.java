@@ -4,11 +4,11 @@ import annotate4j.classfile.link.Linker;
 import annotate4j.classfile.link.OverrideRules;
 import annotate4j.classfile.link.ReferenceSite;
 import annotate4j.classfile.link.SiteKind;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassNode;
-import annotate4j.classfile.space.ClassSpace;
-import annotate4j.classfile.space.MultiReleaseManifest;
-import annotate4j.classfile.space.StoredEntry;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
+import annotate4j.classfile.manipulator.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.MultiReleaseManifest;
+import annotate4j.classfile.manipulator.space.StoredEntry;
 import annotate4j.classfile.structure.attribute.ModuleAttribute;
 import annotate4j.classfile.structure.attribute.ModulePackagesAttribute;
 import annotate4j.classfile.structure.attribute.module.Exports;
@@ -100,7 +100,7 @@ final class ResourceWarnings {
         }
         if (versionedChange && !MultiReleaseManifest.isMultiRelease(space)) {
             problems.add(new RenameProblem(RenameProblem.MR_MANIFEST, RenameProblem.Severity.WARNING, "the renaming changes a"
-                    + " class file under " + annotate4j.classfile.space.MultiReleasePaths.PREFIX + ", but the manifest of the output"
+                    + " class file under " + annotate4j.classfile.manipulator.space.MultiReleasePaths.PREFIX + ", but the manifest of the output"
                     + " does not say Multi-Release: true: a virtual machine reads the base files only, and the run-time guarantee"
                     + " is not made for the versioned files; the manifest is not rewritten",
                     MultiReleaseManifest.manifestPath(space)));

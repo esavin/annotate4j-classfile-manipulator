@@ -1,9 +1,9 @@
 package annotate4j.classfile.tests.corpus;
 
 import annotate4j.classfile.JarComparison;
-import annotate4j.classfile.space.ClassSpace;
-import annotate4j.classfile.space.JarWriteReport;
-import annotate4j.classfile.space.StoredEntry;
+import annotate4j.classfile.manipulator.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.JarWriteReport;
+import annotate4j.classfile.manipulator.space.StoredEntry;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -69,7 +69,7 @@ public class JarWriterCorpusTest {
         int classFiles = 0;
         int versioned = 0;
         for (StoredEntry entry : space.entries()) {
-            if (entry instanceof annotate4j.classfile.space.ClassFileEntry file) {
+            if (entry instanceof annotate4j.classfile.manipulator.space.ClassFileEntry file) {
                 classFiles++;
                 if (file.version() > 0) {
                     versioned++;

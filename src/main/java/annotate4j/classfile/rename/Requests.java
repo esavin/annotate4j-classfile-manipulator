@@ -1,9 +1,9 @@
 package annotate4j.classfile.rename;
 
 import annotate4j.classfile.link.ReferenceSite;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassNode;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 
 import java.util.ArrayList;
 import java.util.HashMap;

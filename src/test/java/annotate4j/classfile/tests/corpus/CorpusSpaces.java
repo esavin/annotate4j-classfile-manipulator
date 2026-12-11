@@ -1,11 +1,11 @@
 package annotate4j.classfile.tests.corpus;
 
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.tests.corpus.Corpus.CorpusFile;
 import annotate4j.classfile.tests.corpus.Corpus.Source;
 import annotate4j.classfile.JarFixtures;
-import annotate4j.classfile.space.ClassSpaceException;
+import annotate4j.classfile.manipulator.space.ClassSpaceException;
 import annotate4j.core.bin.exceptions.FieldReadException;
 
 import java.io.IOException;

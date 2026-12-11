@@ -14,7 +14,7 @@ space back entry by entry from what the space holds; what a user calls is descri
 ## Architecture / Components
 
 ### The space
-**File:** src/main/java/annotate4j/classfile/space/ClassSpace.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/ClassSpace.java
 **Purpose:** one space for the classes and the resources of several sources.
 **Features:**
 - The nodes by name, in the order the names first appeared in the sources; the entries of
@@ -44,7 +44,7 @@ public Linker linker()
 ```
 
 ### The node
-**File:** src/main/java/annotate4j/classfile/space/ClassNode.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/ClassNode.java
 **Purpose:** one logical class or module with its physical files, keyed by the binary name
 of the class — as {@code this_class} spells it, whatever the path of the file is — or, for
 a module descriptor, by the real name of the module.
@@ -55,7 +55,7 @@ a module descriptor, by the real name of the module.
   class may differ.
 
 ### The entries
-**File:** src/main/java/annotate4j/classfile/space/StoredEntry.java, src/main/java/annotate4j/classfile/space/ClassFileEntry.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/StoredEntry.java, src/main/java/annotate4j/classfile/manipulator/space/ClassFileEntry.java
 **Purpose:** what a source stored, kept as it was stored, so that it can be written back
 as it was stored.
 **Features:**
@@ -74,7 +74,7 @@ as it was stored.
   class does not have yet: what the renaming asks before it changes a model.
 
 ### The reader of a source
-**File:** src/main/java/annotate4j/classfile/space/SourceReader.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/SourceReader.java
 **Purpose:** read a source into its entries without touching the space: the entries of a
 jar in the order of its central directory, the files of a directory by their relative
 paths, a single class file. Every class file is read with the loader of the project; a
@@ -84,7 +84,7 @@ module or that sits in an ambiguous multi-release path. The ordinal of an entry 
 position in the source, the entries a reader leaves out included.
 
 ### The multi-release paths
-**File:** src/main/java/annotate4j/classfile/space/MultiReleasePaths.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/MultiReleasePaths.java
 **Purpose:** say which multi-release version a path names. Only the strict form
 {@code META-INF/versions/<N>/<rest>} names one — {@code N} is a decimal number of 9 or
 above without leading zeros and {@code <rest>} is not empty — because a virtual machine
@@ -96,7 +96,7 @@ preflight of the output paths of the renaming ([Renaming](./06-renaming.md)) ask
 multi-release version a path would read back as, before a model is changed.
 
 ### The manifest of a multi-release jar
-**File:** src/main/java/annotate4j/classfile/space/MultiReleaseManifest.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/MultiReleaseManifest.java
 **Purpose:** one place that says whether the manifest of the entries of a space makes the
 jar a multi-release jar — the main attribute {@code Multi-Release} is {@code true} — and
 where that manifest is. The jar writer asks it before it reports
@@ -106,7 +106,7 @@ and so does the renaming mechanism when it changes a versioned class file
 read, is not multi-release.
 
 ### The rule of the output paths
-**File:** src/main/java/annotate4j/classfile/space/OutputPaths.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/OutputPaths.java
 **Purpose:** the one rule a path of the output must follow so that writing a space and
 reading it again gives the same space: the path a class file is written under must read
 back as a file of the same multi-release version. A base file outside
@@ -117,13 +117,13 @@ would silently make the file a file of another version, or of none.
 - Applied by the jar writer over every entry it is about to write.
 
 ### The names
-**File:** src/main/java/annotate4j/classfile/space/ClassNames.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/ClassNames.java
 **Purpose:** what a model says about the class or the module it declares, answered
 without throwing on a malformed model: the name of the class behind {@code this_class},
 the name of the module behind the {@code Module} attribute.
 
 ### The jar writer
-**File:** src/main/java/annotate4j/classfile/space/JarWriter.java
+**File:** src/main/java/annotate4j/classfile/manipulator/space/JarWriter.java
 **Purpose:** write a space back as a jar from what the space holds: an unchanged entry
 from its original bytes, a changed class file and a class added by hand from their models.
 **Features:**
@@ -205,29 +205,29 @@ public JarWriteReport write(Path destination) throws IOException, FieldWriteExce
 
 ## Source Files
 
-- src/main/java/annotate4j/classfile/space/ClassSpace.java - the space
-- src/main/java/annotate4j/classfile/space/ClassNode.java - a logical class or module
-- src/main/java/annotate4j/classfile/space/StoredEntry.java - an entry of a source
-- src/main/java/annotate4j/classfile/space/ClassFileEntry.java - a class file with its model
-- src/main/java/annotate4j/classfile/space/ClassSpaceException.java - the space refuses a source
-- src/main/java/annotate4j/classfile/space/SourceReader.java - reads a source into entries
-- src/main/java/annotate4j/classfile/space/JarWriter.java - writes the entries of a space to a jar
-- src/main/java/annotate4j/classfile/space/JarWriteReport.java - what the writer found worth reporting
-- src/main/java/annotate4j/classfile/space/ClassNames.java - the names a model declares
-- src/main/java/annotate4j/classfile/space/MultiReleasePaths.java - the strict form of a versioned path
-- src/test/java/annotate4j/classfile/space/ClassSpaceTest.java - TestNG test: a directory, a single class file, a model added by hand
-- src/test/java/annotate4j/classfile/space/ClassSpaceJarTest.java - TestNG test: jars, multi-release layouts, module descriptors
-- src/test/java/annotate4j/classfile/space/ClassSpaceRefusalTest.java - TestNG test: what the space refuses, and that it stays as it was
+- src/main/java/annotate4j/classfile/manipulator/space/ClassSpace.java - the space
+- src/main/java/annotate4j/classfile/manipulator/space/ClassNode.java - a logical class or module
+- src/main/java/annotate4j/classfile/manipulator/space/StoredEntry.java - an entry of a source
+- src/main/java/annotate4j/classfile/manipulator/space/ClassFileEntry.java - a class file with its model
+- src/main/java/annotate4j/classfile/manipulator/space/ClassSpaceException.java - the space refuses a source
+- src/main/java/annotate4j/classfile/manipulator/space/SourceReader.java - reads a source into entries
+- src/main/java/annotate4j/classfile/manipulator/space/JarWriter.java - writes the entries of a space to a jar
+- src/main/java/annotate4j/classfile/manipulator/space/JarWriteReport.java - what the writer found worth reporting
+- src/main/java/annotate4j/classfile/manipulator/space/ClassNames.java - the names a model declares
+- src/main/java/annotate4j/classfile/manipulator/space/MultiReleasePaths.java - the strict form of a versioned path
+- src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceTest.java - TestNG test: a directory, a single class file, a model added by hand
+- src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceJarTest.java - TestNG test: jars, multi-release layouts, module descriptors
+- src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceRefusalTest.java - TestNG test: what the space refuses, and that it stays as it was
 - src/test/java/annotate4j/classfile/tests/corpus/ClassSpaceCorpusTest.java - TestNG test over the artifacts of the corpus
-- src/test/java/annotate4j/classfile/space/JarWriterTest.java - TestNG test: a space written back entry by entry
-- src/test/java/annotate4j/classfile/space/JarWriterChangeTest.java - TestNG test: the promises of the writer and a changed space
-- src/test/java/annotate4j/classfile/space/JarWriterSignatureTest.java - TestNG test: the signatures
-- src/test/java/annotate4j/classfile/space/JarWriterFaultTest.java - TestNG test: nothing partial when the writer fails
-- src/main/java/annotate4j/classfile/space/OutputPaths.java - the rule of the output paths
-- src/main/java/annotate4j/classfile/space/MultiReleaseManifest.java - whether the manifest of the entries makes the jar multi-release
-- src/test/java/annotate4j/classfile/space/JarWriterPreflightTest.java - TestNG test: the paths are checked before anything is written
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterTest.java - TestNG test: a space written back entry by entry
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterChangeTest.java - TestNG test: the promises of the writer and a changed space
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterSignatureTest.java - TestNG test: the signatures
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterFaultTest.java - TestNG test: nothing partial when the writer fails
+- src/main/java/annotate4j/classfile/manipulator/space/OutputPaths.java - the rule of the output paths
+- src/main/java/annotate4j/classfile/manipulator/space/MultiReleaseManifest.java - whether the manifest of the entries makes the jar multi-release
+- src/test/java/annotate4j/classfile/manipulator/space/JarWriterPreflightTest.java - TestNG test: the paths are checked before anything is written
 - src/test/java/annotate4j/classfile/tests/corpus/JarWriterCorpusTest.java - TestNG test over the corpus: every artifact written back equal to itself
 
 ---
 *Last updated: 2026-12-07*
-*Areas: annotate4j.classfile.space*
+*Areas: annotate4j.classfile.manipulator.space*

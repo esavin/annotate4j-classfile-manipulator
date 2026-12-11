@@ -115,7 +115,7 @@ final class Families {
                 add(linker, key, ancestor, family, work, pendingReasons);
             }
             // the descendants: every class of the space that is a subtype of the owner
-            for (annotate4j.classfile.space.ClassFileEntry selected : view.selected()) {
+            for (annotate4j.classfile.manipulator.space.ClassFileEntry selected : view.selected()) {
                 if (isSubtype(linker, view, selected.binaryName(), key.owner())) {
                     add(linker, key, selected.binaryName(), family, work, pendingReasons);
                 }
@@ -190,7 +190,7 @@ final class Families {
 
     /** What the class declares above it, in the view: its file, or the class the provider knows. */
     private static Supertypes supertypes(Linker linker, RuntimeView view, String name) {
-        annotate4j.classfile.space.ClassFileEntry file = view.effective(name);
+        annotate4j.classfile.manipulator.space.ClassFileEntry file = view.effective(name);
         if (file != null) {
             return linker.supertypes(file);
         }
@@ -298,7 +298,7 @@ final class Families {
             @Override
             public String superclass(String className) {
                 for (RuntimeView view : linker.views()) {
-                    annotate4j.classfile.space.ClassFileEntry file = view.effective(className);
+                    annotate4j.classfile.manipulator.space.ClassFileEntry file = view.effective(className);
                     if (file != null) {
                         return linker.supertypes(file).superclass();
                     }

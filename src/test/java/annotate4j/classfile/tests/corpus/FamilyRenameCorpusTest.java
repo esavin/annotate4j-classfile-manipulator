@@ -10,9 +10,9 @@ import annotate4j.classfile.rename.RenameOracles;
 import annotate4j.classfile.rename.RenameProblem;
 import annotate4j.classfile.rename.RenameReport;
 import annotate4j.classfile.rename.Renamer;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassNode;
-import annotate4j.classfile.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
+import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.structure.Field;
 import annotate4j.classfile.structure.Method;
 import org.testng.Assert;
@@ -358,7 +358,7 @@ public class FamilyRenameCorpusTest {
 
     private static int entries(ClassSpace reloaded) {
         int entries = 0;
-        for (annotate4j.classfile.space.StoredEntry stored : reloaded.entries()) {
+        for (annotate4j.classfile.manipulator.space.StoredEntry stored : reloaded.entries()) {
             if (stored instanceof ClassFileEntry) {
                 entries++;
             }

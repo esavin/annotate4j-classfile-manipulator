@@ -1,10 +1,10 @@
 package annotate4j.classfile.link;
 
 import annotate4j.classfile.rename.RenameProblem;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassNode;
-import annotate4j.classfile.space.ClassSpace;
-import annotate4j.classfile.space.StoredEntry;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
+import annotate4j.classfile.manipulator.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.StoredEntry;
 import annotate4j.classfile.structure.constantpool.ClassInfo;
 import annotate4j.classfile.structure.constantpool.CommonRefInfo;
 import annotate4j.classfile.structure.constantpool.ConstantPoolItem;

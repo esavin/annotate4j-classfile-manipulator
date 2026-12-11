@@ -11,9 +11,9 @@ import annotate4j.classfile.link.SelectionState;
 import annotate4j.classfile.link.SiteRef;
 import annotate4j.classfile.link.UsageState;
 import annotate4j.classfile.pool.PoolEditor;
-import annotate4j.classfile.space.ClassFileEntry;
-import annotate4j.classfile.space.ClassSpace;
-import annotate4j.classfile.space.StoredEntry;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassSpace;
+import annotate4j.classfile.manipulator.space.StoredEntry;
 import annotate4j.classfile.structure.ClassFile;
 import annotate4j.classfile.utils.Descriptors;
 
@@ -85,7 +85,7 @@ final class Rehearsal {
             }
             try {
                 staging.addClass(entry.binaryName(), entry.version(), model);
-            } catch (annotate4j.classfile.space.ClassSpaceException e) {
+            } catch (annotate4j.classfile.manipulator.space.ClassSpaceException e) {
                 // the space holds one file per version of a class: the staging space, built the same way, can not refuse
                 throw new IllegalStateException("the rehearsal space refuses " + entry.location(), e);
             }

@@ -1,4 +1,4 @@
-package annotate4j.classfile.space;
+package annotate4j.classfile.manipulator.space;
 
 import annotate4j.classfile.dump.EntrySizeDumpBuilder;
 import annotate4j.core.bin.dump.exceptions.FieldWriteException;
