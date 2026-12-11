@@ -26,25 +26,25 @@ jobs:
       # check them out as sibling directories and install the dependency chain into
       # the local Maven repository before building the manipulator.
       - name: Checkout annotate4j-core
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: esavin/annotate4j-core
           path: annotate4j-core
 
       - name: Checkout annotate4j-classfile
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: esavin/annotate4j-classfile
           path: annotate4j-classfile
 
       - name: Checkout annotate4j-classfile-manipulator
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: esavin/annotate4j-classfile-manipulator
           path: annotate4j-classfile-manipulator
 
       - name: Set up JDK ${{ matrix.java }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
@@ -92,25 +92,25 @@ jobs:
       JDK17_HOME: /usr/lib/jvm/java-17-openjdk-amd64
     steps:
       - name: Checkout annotate4j-core
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: esavin/annotate4j-core
           path: annotate4j-core
 
       - name: Checkout annotate4j-classfile
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: esavin/annotate4j-classfile
           path: annotate4j-classfile
 
       - name: Checkout annotate4j-classfile-manipulator
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: esavin/annotate4j-classfile-manipulator
           path: annotate4j-classfile-manipulator
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -188,7 +188,7 @@ jobs:
 
       - name: The reports and the jars of a failing run
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: rename-sweep-failures
           if-no-files-found: ignore
