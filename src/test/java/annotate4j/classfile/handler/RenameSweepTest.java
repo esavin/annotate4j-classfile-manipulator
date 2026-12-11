@@ -3,7 +3,7 @@ package annotate4j.classfile.handler;
 import annotate4j.classfile.ClassFileFixtures;
 import annotate4j.classfile.JarFixtures;
 import annotate4j.classfile.dump.EntrySizeDumpBuilder;
-import annotate4j.classfile.pool.PoolEditor;
+import annotate4j.classfile.manipulator.pool.PoolEditor;
 import annotate4j.classfile.rename.EditPlanTest.FullPoolClass;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;

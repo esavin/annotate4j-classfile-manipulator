@@ -10,7 +10,7 @@ import annotate4j.classfile.manipulator.link.ResolutionState;
 import annotate4j.classfile.manipulator.link.SelectionState;
 import annotate4j.classfile.manipulator.link.SiteRef;
 import annotate4j.classfile.manipulator.link.UsageState;
-import annotate4j.classfile.pool.PoolEditor;
+import annotate4j.classfile.manipulator.pool.PoolEditor;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.manipulator.space.StoredEntry;

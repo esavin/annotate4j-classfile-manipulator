@@ -1,8 +1,8 @@
-package annotate4j.classfile.pool;
+package annotate4j.classfile.manipulator.pool;
 
 import annotate4j.classfile.manipulator.link.ReferenceSite;
 import annotate4j.classfile.manipulator.link.SiteKind;
-import annotate4j.classfile.pool.PoolEditorTest.Fixture;
+import annotate4j.classfile.manipulator.pool.PoolEditorTest.Fixture;
 import annotate4j.classfile.structure.ClassFile;
 import annotate4j.classfile.structure.attribute.ConstantValueAttribute;
 import annotate4j.classfile.structure.constantpool.ClassInfo;

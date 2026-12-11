@@ -1,4 +1,4 @@
-package annotate4j.classfile.pool;
+package annotate4j.classfile.manipulator.pool;
 
 import annotate4j.classfile.ClassFileFixtures;
 import annotate4j.classfile.manipulator.space.ClassSpace;

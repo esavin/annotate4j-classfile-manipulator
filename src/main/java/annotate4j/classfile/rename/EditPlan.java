@@ -5,7 +5,7 @@ import annotate4j.classfile.manipulator.link.Linker;
 import annotate4j.classfile.manipulator.link.MemberKey;
 import annotate4j.classfile.manipulator.link.ReferenceSite;
 import annotate4j.classfile.manipulator.link.SiteKind;
-import annotate4j.classfile.pool.PoolEditor;
+import annotate4j.classfile.manipulator.pool.PoolEditor;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;
 import annotate4j.classfile.manipulator.space.ClassSpaceException;

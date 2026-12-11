@@ -2,7 +2,7 @@ package annotate4j.classfile.rename;
 
 import annotate4j.classfile.manipulator.link.ExternalDeclarationProvider;
 import annotate4j.classfile.manipulator.link.Linker;
-import annotate4j.classfile.pool.PoolEditor;
+import annotate4j.classfile.manipulator.pool.PoolEditor;
 import annotate4j.classfile.manipulator.link.MemberKey;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassSpace;

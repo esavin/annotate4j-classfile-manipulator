@@ -8,7 +8,7 @@ spelled in the constant pool — in the entry that names the class, inside the d
 and the signatures, in the `NameAndType` entry of a member — and it is referenced through
 the indexes the fields of the model and the operands of the instructions hold. The pool
 editor is the layer that changes the pool: it is built in the package
-`annotate4j.classfile.pool` by the plan's stage 4 (plan task 4.1, section 4.5 of the plan)
+`annotate4j.classfile.manipulator.pool` by the plan's stage 4 (plan task 4.1, section 4.5 of the plan)
 and is the one place where an entry of a pool is changed or added and where an index of
 the model is pointed at another entry. The [Reference Linker](./04-reference-linker.md)
 tells it what every entry is read as; the edit plan and the `Renamer` of the plan's
@@ -22,7 +22,7 @@ branches of a method are never touched.
 ## Architecture / Components
 
 ### PoolEditor — the one place a pool changes
-**File:** src/main/java/annotate4j/classfile/pool/PoolEditor.java
+**File:** src/main/java/annotate4j/classfile/manipulator/pool/PoolEditor.java
 **Purpose:** the editor of the constant pool of one class file. One instance belongs to one
 `ClassFile` and is created with what the linker found in that file — the `FileSites`, the
 sites and the roles of every `Utf8` entry of its pool.
@@ -73,7 +73,7 @@ public void undo()
 
 ### The invariants after every operation
 The invariants of section 4.5 of the plan, held after every operation of the editor and
-checked by `src/test/java/annotate4j/classfile/pool/PoolEditorTest.java`,
+checked by `src/test/java/annotate4j/classfile/manipulator/pool/PoolEditorTest.java`,
 `PoolEditorLimitTest.java` and `PoolEditorUndoTest.java`:
 - **The index of an existing entry does not change.**
 - **A new entry goes to the end of the list the pool already is.** The list is never
@@ -158,7 +158,7 @@ of the atomic `apply()` of the plan's stage 5: when the editor of one file fails
 already restored its own file, and the `Renamer` undoes the editors of the other files.
 
 ### FullPool — a class file whose pool is full
-**File:** src/test/java/annotate4j/classfile/pool/FullPool.java
+**File:** src/test/java/annotate4j/classfile/manipulator/pool/FullPool.java
 **Purpose:** the fixture of the tests of the limits. The class file is built by the test,
 byte by byte, and is never run. Its pool holds
 65 534 entries — the most a `u2` counter can say — with the positions the tests need: two
@@ -230,11 +230,11 @@ positions a pool holds.
 
 ## Source Files
 
-- src/main/java/annotate4j/classfile/pool/PoolEditor.java - the editor of the constant pool of one class file: the operations, the invariants, the indexes, the roles and the undo log
-- src/test/java/annotate4j/classfile/pool/PoolEditorTest.java - TestNG test: the operations on compiled classes and on the fixtures of shared entries of plan task 1.3 — `utf8`, `nameAndType`, the copies, `setClassName`, `redirect`, `setText` refused and allowed, the roles following the redirects, a malformed entry and a no-op
-- src/test/java/annotate4j/classfile/pool/PoolEditorLimitTest.java - TestNG test: a full pool and a pool with one position left, the lookups that do not walk the pool, and the indexes 32 768 and 65 534 through a scalar field, a list and an array, with the `ldc` operands 128 and 255
-- src/test/java/annotate4j/classfile/pool/PoolEditorUndoTest.java - TestNG test: the undo log after a sequence of every kind of edit, and the rollback after an operation that fails in the middle of a sequence
-- src/test/java/annotate4j/classfile/pool/FullPool.java - the fixture of a full pool, built byte by byte
+- src/main/java/annotate4j/classfile/manipulator/pool/PoolEditor.java - the editor of the constant pool of one class file: the operations, the invariants, the indexes, the roles and the undo log
+- src/test/java/annotate4j/classfile/manipulator/pool/PoolEditorTest.java - TestNG test: the operations on compiled classes and on the fixtures of shared entries of plan task 1.3 — `utf8`, `nameAndType`, the copies, `setClassName`, `redirect`, `setText` refused and allowed, the roles following the redirects, a malformed entry and a no-op
+- src/test/java/annotate4j/classfile/manipulator/pool/PoolEditorLimitTest.java - TestNG test: a full pool and a pool with one position left, the lookups that do not walk the pool, and the indexes 32 768 and 65 534 through a scalar field, a list and an array, with the `ldc` operands 128 and 255
+- src/test/java/annotate4j/classfile/manipulator/pool/PoolEditorUndoTest.java - TestNG test: the undo log after a sequence of every kind of edit, and the rollback after an operation that fails in the middle of a sequence
+- src/test/java/annotate4j/classfile/manipulator/pool/FullPool.java - the fixture of a full pool, built byte by byte
 - src/test/java/annotate4j/classfile/tests/corpus/PoolEditorCorpusTest.java - TestNG test over the corpus: every class entry and every type text of 1 297 class files of snakeyaml, jackson-core and guava set to what it already says, every other text refused, a descriptor really changed and found again, and the source written back after the undo
 - src/main/java/annotate4j/classfile/manipulator/link/FileSites.java - what the linker found in a class file: the roles the editor is created with
 - src/main/java/annotate4j/classfile/manipulator/link/ReferenceSite.java - the site `redirect` points at another entry
@@ -243,4 +243,4 @@ positions a pool holds.
 ---
 
 *Last updated: 2026-12-08*
-*Areas: annotate4j.classfile.pool*
+*Areas: annotate4j.classfile.manipulator.pool*
