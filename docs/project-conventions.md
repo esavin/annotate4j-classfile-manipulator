@@ -131,6 +131,9 @@ Examples: `*Areas: annotate4j.classfile.manipulator.space*`,
 - Any change to `annotate4j-classfile` requires reinstalling the model jar and
   re-running `mvn verify` here, because this project compiles against the installed
   `annotate4j-classfile-1.0.jar`.
+- The seven corpus jars in `pom.xml` are pinned test fixtures read as bytes only: never
+  upgrade their versions (including via Dependabot — see `.github/dependabot.yml` and
+  `docs/design/02-test-corpus.md`).
 
 ---
 *Last updated: 2026-12-11*

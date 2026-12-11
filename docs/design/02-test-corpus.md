@@ -27,7 +27,11 @@ dependency of `testkit` on the manipulator.
   and all seven corpus jars (`lucene-core 2.9.4`, `guava r07`, `jsr305 3.0.2`,
   `commons-lang3 3.4`, `kotlin-stdlib 1.0.7`, `jackson-core 2.18.3`, `snakeyaml 2.3`)
   with `<scope>test</scope>`. `testkit` marks its own corpus dependencies `optional`, so
-  the classpath of a consumer holds exactly the seven jars it declares.
+  the classpath of a consumer holds exactly the seven jars it declares. **These seven
+  versions are pinned and must not be upgraded** (neither by hand nor by Dependabot /
+  Renovate): the renaming oracles and `RenameSweep --expect-jars 7` depend on the exact
+  artifacts of the model's corpus, every jar is read as zip bytes only with its classes
+  never loaded, and the coordinates are excluded from updates in `.github/dependabot.yml`.
 - **`CorpusSpaces.spaceOf(Source)` and `CorpusSpaces.entryOf(CorpusFile)`** adapt a
   source of the corpus that has no public source root (a fixture directory of the class
   path, a compiled temporary directory, a synthesized file) by packing its files into a
