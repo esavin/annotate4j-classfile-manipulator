@@ -108,10 +108,34 @@ public final class R8Fixtures {
      */
     public static Result obfuscate(Profile profile, Path workDir)
             throws IOException, CompilationFailedException {
+        Path outputJar = workDir.resolve("obfuscated.jar");
+        return run(profile, workDir, new ClassFileConsumer.ArchiveConsumer(outputJar), outputJar);
+    }
+
+    /**
+     * The same run with the DEX output of R8: the consumer writes a zip that holds the
+     * {@code classes.dex} — the shape the bench pipeline feeds to the dex converter (the
+     * {@code dex2jar} profile). The mapping is captured the same way.
+     *
+     * @param profile the rules profile: renaming only, shrinking or the full optimization
+     * @param workDir an existing directory for the input jar, the output zip and the mapping
+     * @return the output zip (the dex container), the mapping and the warnings of the run
+     * @throws IOException                when a source, a jar or the mapping cannot be written or read
+     * @throws CompilationFailedException when R8 fails; the diagnostics name the reason
+     */
+    public static Result obfuscateDex(Profile profile, Path workDir)
+            throws IOException, CompilationFailedException {
+        Path outputZip = workDir.resolve("obfuscated-dex.zip");
+        return run(profile, workDir, new com.android.tools.r8.DexIndexedConsumer.ArchiveConsumer(outputZip),
+                outputZip, new String[]{"--min-api", "1"});
+    }
+
+    private static Result run(Profile profile, Path workDir, com.android.tools.r8.ProgramConsumer consumer,
+                              Path outputPath, String[]... extraArguments)
+            throws IOException, CompilationFailedException {
         Path inputJar = JarFixtures.jar()
                 .addAll(JarFixtures.classFiles(ClassFileFixtures.compileDirectory(sources(), "--release", RELEASE)))
                 .write(workDir.resolve("fixture.jar"));
-        Path outputJar = workDir.resolve("obfuscated.jar");
         Path mapping = workDir.resolve("mapping.txt");
         List<String> rules = new ArrayList<String>(profile.rules);
         rules.addAll(List.of(
@@ -136,16 +160,22 @@ public final class R8Fixtures {
                 warnings.add("ERROR " + diagnostic.getDiagnosticMessage());
             }
         };
-        R8Command command = R8Command.builder(handler)
+        // the dex pipeline parses the extra arguments of the bench shape: --min-api 1 pins
+        // the old target runtime, so the lambdas desugar the way the bench pipeline makes
+        // them desugar and the mapping holds the synthesized classes
+        R8Command.Builder builder = extraArguments.length > 0
+                ? R8Command.parse(extraArguments[0], Origin.unknown(), handler)
+                : R8Command.builder(handler);
+        R8Command command = builder
                 .addProgramFiles(inputJar)
                 .addLibraryResourceProvider(JdkClassFileProvider.fromSystemJdk())
                 .setMode(CompilationMode.RELEASE)
-                .setProgramConsumer(new ClassFileConsumer.ArchiveConsumer(outputJar))
+                .setProgramConsumer(consumer)
                 .setProguardMapConsumer(new StringConsumer.FileConsumer(mapping))
                 .addProguardConfiguration(rules, Origin.unknown())
                 .build();
         R8.run(command);
-        return new Result(outputJar, mapping, warnings);
+        return new Result(outputPath, mapping, warnings);
     }
 
     /** The fixture application sources: a relative file name to its content. */

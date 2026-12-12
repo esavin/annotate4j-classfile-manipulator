@@ -71,9 +71,16 @@ then the ordinary build without `clean`, the classes of `src/test/java-r8` linge
 `target/test-classes`; surefire ignores them in an ordinary run, and the same discipline
 as the `jdk24-differential` profile applies — run the next ordinary build with `clean`.
 
-The `dex2jar` profile (property `dex2jar.home`) will repeat the bench pipeline — R8
-`--dex` output converted back to a jar by the installed converter; it runs only when the
-converter is present and says so with an explicit skip otherwise.
+The `dex2jar` profile (activation property `dex2jar`, run as `-Pdex2jar`) carries the same
+profile body as `r8-fixtures` (both add `src/test/java-r8` and the R8 dependency, so the
+two may be combined) and repeats the bench pipeline: `R8Fixtures.obfuscateDex` writes DEX
+with `--min-api 1` pinned through `R8Command.parse` — the target runtime of the bench, for
+whose sake the lambdas desugar and the mapping holds the synthesized markers the classfile
+output does not have — and the installed converter turns the container back into a jar.
+The converter location comes from `-Ddex2jar.home=/path/to/dex-tools` (the directory that
+holds `d2j-dex2jar.sh`); without the property the dex test skips with an explicit reason
+and the rest of the profile runs as usual. The test asserts the round trip as a whole:
+every class the mapping spells the jar holds under the same obfuscated name.
 
 ## The bench dataset and its manifest (D26)
 

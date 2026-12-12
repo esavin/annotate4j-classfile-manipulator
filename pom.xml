@@ -252,6 +252,70 @@
                 </plugins>
             </build>
         </profile>
+        <!--
+            The bench-like dex pipeline of the match bench (known-class-match plan stage 1,
+            task 1.1): R8 writes DEX and the installed dex converter turns the container
+            back into a jar, the shape the bench dataset was built with. Same profile body
+            as r8-fixtures (both add src/test/java-r8 and the R8 test dependency; running
+            them together is fine), and the converter location comes from
+            -Ddex2jar.home=/path/to/dex-tools (the directory holding d2j-dex2jar.sh);
+            without the property the dex test skips with an explicit reason and the rest
+            of the profile runs as usual.
+        -->
+        <profile>
+            <id>dex2jar</id>
+            <activation>
+                <property>
+                    <name>dex2jar</name>
+                </property>
+            </activation>
+            <properties>
+                <r8.version>9.6.0-alpha09</r8.version>
+            </properties>
+            <repositories>
+                <repository>
+                    <id>google-maven</id>
+                    <url>https://maven.google.com</url>
+                    <releases>
+                        <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </repository>
+            </repositories>
+            <dependencies>
+                <dependency>
+                    <groupId>com.android.tools</groupId>
+                    <artifactId>r8</artifactId>
+                    <version>${r8.version}</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>dex2jar-test-source</id>
+                                <phase>generate-test-sources</phase>
+                                <goals>
+                                    <goal>add-test-source</goal>
+                                </goals>
+                                <configuration>
+                                    <sources>
+                                        <source>src/test/java-r8</source>
+                                    </sources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 
 </project>
