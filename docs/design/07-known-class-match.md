@@ -327,4 +327,81 @@ android reference. The wiring of the provider into the handler and the matcher �
 stage 3; the summary of the run already names the platform with its
 `platform: <path>` line.
 
+## The relational indexes and the anchor resolver (task 2.3)
+
+The matcher of stage 3 binds anchors — classes of the input whose original name is
+known — and then every relational fact to or from an anchor becomes speakable: the
+token spells the original name, which the candidate of the base spells too. Stage 2
+builds the machinery the passes walk; nothing in it decides a verdict.
+
+### Why the internal names stay out of the fingerprint
+
+A relational index needs names the tokens never spell: the superclass of the input a
+fingerprint holds only as a category, the member reference to an internal owner stands
+in no `F` token, the class a `new` of the input creates names no `C` token. Storing
+those names in the `Fingerprint` would break the renaming invariant the plan pins —
+`FingerprintRenamerTest` checks that a renaming of the input changes no local
+fingerprint — so the internal facts live in a parallel read instead:
+`Fingerprinter.relations(ClassFile, Set<String> inputNames)` returns a
+`ClassRelations` with the internal superclass and interfaces (the superclass first, the
+interfaces in their order), the references the five creating and casting opcodes make to
+the classes of the input (the component class of `anewarray`; the array class of
+`multianewarray` is no member name of the input, so the `C` token spells it and the
+index reads it there), and the member references whose owner is a class of the input,
+in the instruction order. The read walks the same `code[]` offsets the tokens come from
+and is volatile by design: it describes the input as the class files spell it, never
+survives a renaming, and never enters a fingerprint, an equality or a report.
+
+### The three indexes
+
+`MatchIndexes.of(Map<String, Fingerprint>, Map<String, ClassRelations>)` builds:
+
+- **owner → referencers** — from the `F` tokens (external owners) and the relational
+  reads (the owners of the input); every referencing class stands, the constructor call
+  of a `new` included, for `invokespecial` of `<init>` is a member reference like any
+  other;
+- **class → creators and casters** — the kinds of the `C` tokens
+  (`Fingerprint.classSources()`, new with task 2.3: the token → the kinds that produced
+  it, `new`/`anewarray`/`multianewarray`/`checkcast`/`instanceof`/`ldc`/`super`/
+  `interface`/`exceptions`) for the external classes, the class references of the
+  relational reads for the classes of the input; the creating kinds and the casting
+  kinds land in different lists of one class, which is what separates `new` from
+  `checkcast`/`instanceof` and feeds the `BC` tokens;
+- **supertype → subtypes** — the internal superclasses and interfaces; both sides of the
+  relation are restorable, the subtypes of an interface and the supertypes of an
+  implementation alike.
+
+Every set is sorted at the build and frozen; two runs over one input answer the same
+way.
+
+### The resolver and its tokens
+
+`AnchorResolver` takes the anchors as a parameter — the map from the obfuscated binary
+name to the original binary name; stage 3 binds them from the base (pass 0) and from the
+previous passes, the tests build them explicitly. For one class of the input it gives,
+sorted and repeated as the references are:
+
+- `F:<original>.<member>:<shape>` — the references of the class to the members of an
+  anchor (the plan section 4.3, the second `F` row); the member name stands only when
+  the platform pins it — the same `PlatformNames` set the `D` tokens read — and the
+  descriptor comes out as the shape, so the token is `F:<original>:<shape>` when the
+  name is dropped;
+- `BC:<original>` — the class creates, arrays or casts an anchor, one token per
+  reference;
+- `SUB:<original>` — the class extends an anchor or implements it;
+- `B:<original>.<member>:<shape>` — the back-link: what an anchor does with this class.
+  The index «owner → referencers» names the anchors that touch the members of the
+  class, the relational read of the anchor holds the references themselves, and the
+  token spells the anchor source with the member of this class it uses. This is the
+  direction the forward tokens cannot cover: the class that is being matched is no
+  anchor, so its own name is not spellable yet — the anchor's name is.
+
+`BC` and `SUB` stand on the referencing class and spell the anchor it references; `B`
+stands on the referenced class and spells the anchor that references it. All of them
+carry the original name of the anchor source, and none spells the name of the input —
+the invariant the local tokens hold extends to the relational ones. Without anchors the
+resolver gives nothing: the empty map is the state of every pass before the first one is
+bound, and a class outside the input holds no relational tokens at all. The weights
+`ln(N/df)` and the passes that consume the tokens — stage 3.
+
 *Last updated: 2026-12-13*

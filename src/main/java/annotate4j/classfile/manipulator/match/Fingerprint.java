@@ -2,7 +2,9 @@ package annotate4j.classfile.manipulator.match;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * The immutable fingerprint of one class (stage 2, task 2.1): the structural facts — the
@@ -108,11 +110,12 @@ public final class Fingerprint {
     private final int methodCount;
     private final int constructorCount;
     private final List<String> tokens;
+    private final Map<String, Set<String>> classSources;
     private final List<IncompleteCode> incompleteCode;
 
     Fingerprint(Kind kind, SuperCategory superCategory, int interfaceCount, int fieldCount,
                 int methodCount, int constructorCount, List<String> tokens,
-                List<IncompleteCode> incompleteCode) {
+                Map<String, Set<String>> classSources, List<IncompleteCode> incompleteCode) {
         this.kind = kind;
         this.superCategory = superCategory;
         this.interfaceCount = interfaceCount;
@@ -120,6 +123,9 @@ public final class Fingerprint {
         this.methodCount = methodCount;
         this.constructorCount = constructorCount;
         this.tokens = List.copyOf(tokens);
+        Map<String, Set<String>> sources = new java.util.TreeMap<>();
+        classSources.forEach((token, kinds) -> sources.put(token, Set.copyOf(kinds)));
+        this.classSources = java.util.Collections.unmodifiableMap(sources);
         this.incompleteCode = List.copyOf(incompleteCode);
     }
 
@@ -170,6 +176,20 @@ public final class Fingerprint {
         return (int) found;
     }
 
+    /**
+     * The source of every {@code C} token: the token → the kinds that produced it
+     * ({@code new}, {@code anewarray}, {@code multianewarray}, {@code checkcast},
+     * {@code instanceof}, {@code ldc}, {@code super}, {@code interface},
+     * {@code exceptions}), each set sorted. Unmodifiable. A {@code C} token never spells
+     * a class of the input, so the map survives a renaming like every token. The
+     * relational indexes of the task 2.3 split the creating kinds
+     * ({@code new}/{@code anewarray}/{@code multianewarray}) from the casting ones
+     * ({@code checkcast}/{@code instanceof}) over this map.
+     */
+    public Map<String, Set<String>> classSources() {
+        return classSources;
+    }
+
     /** Whether every {@code code[]} of the class was decoded to its last byte. */
     public boolean fullyDecoded() {
         return incompleteCode.isEmpty();
@@ -190,13 +210,14 @@ public final class Fingerprint {
                 && methodCount == print.methodCount
                 && constructorCount == print.constructorCount
                 && tokens.equals(print.tokens)
+                && classSources.equals(print.classSources)
                 && incompleteCode.equals(print.incompleteCode);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(kind, superCategory, interfaceCount, fieldCount, methodCount,
-                constructorCount, tokens, incompleteCode);
+                constructorCount, tokens, classSources, incompleteCode);
     }
 
     @Override

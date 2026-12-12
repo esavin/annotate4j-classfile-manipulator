@@ -102,10 +102,14 @@ The tokens and their normalization:
 |---|---|---|---|
 | `S:` | string constant | `ldc`, `ldc_w` → `CONSTANT_String_info` | the string, as is (`S:label-42`) |
 | `N:` | numeric constant | `ldc`/`ldc_w` → `CONSTANT_Integer_info`/`_Float_info`, `ldc2_w` → `_Long_info`/`_Double_info`; `iconst_m1`…`iconst_5`, `bipush`, `sipush`, `lconst_0`, `lconst_1` | integer by value (`N:i:100000`), fractional by bits (`N:f:1069547520`, `N:d:4612811918334230528`) |
-| `C:` | external class | `new`, `anewarray`, `checkcast`, `instanceof`, `multianewarray` (the array class, `C:[[I`), `ldc` of a class; the superclass; the interfaces; the `Exceptions` attribute | binary name, slash form (`C:java/util/ArrayList`) |
+| `C:` | external class | `new`, `anewarray` (the component class), `checkcast`, `instanceof`, `multianewarray` (the array class, `C:[[I`), `ldc` of a class; the superclass; the interfaces; the `Exceptions` attribute | binary name, slash form (`C:java/util/ArrayList`); the source kind of every token — `new`, `anewarray`, `multianewarray`, `checkcast`, `instanceof`, `ldc`, `super`, `interface`, `exceptions` — stands in `Fingerprint.classSources()` |
 | `F:` | reference to a member of an external owner | `getstatic`, `putstatic`, `getfield`, `putfield`, `invokevirtual`, `invokespecial`, `invokestatic`, `invokeinterface` | owner, name and descriptor whole (`F:java/lang/Math.abs:(I)I`); an internal owner gives no token |
+| `F:` | reference to a member of an internal anchor | the same opcodes, the owner bound to an anchor | the original name of the anchor; the member name only when the platform holds it, the descriptor as the shape (`F:com/example/orig/Greeters.greet:()L*;`, without the name `F:com/example/orig/Greeters:()L*;`) |
 | `D:` | form of a declared method | `method_info` | descriptor shape, `L*;` for every class type; the name only for `<init>`, `<clinit>` and the names the platform holds (`D:<init>:()V`, otherwise `D:(L*;)L*;`) |
 | `V:` | form of a declared field descriptor | `field_info` | the descriptor shape: `V:I`, `V:[I`, `V:L*;` |
+| `BC:` | the class creates, arrays or casts an anchor | `new`, `anewarray`, `multianewarray`, `checkcast`, `instanceof`, the operand bound to an anchor | the original name of the anchor (`BC:com/example/orig/Circle`), one token per reference |
+| `SUB:` | the class extends an anchor or implements it | the superclass and the interfaces, an anchor among them | the original name of the anchor (`SUB:com/example/orig/Greeter`) |
+| `B:` | the back-link: an anchor references a member of this class | the index «owner → referencers», the references of the anchors | like `F`, with the original name of the anchor source (`B:com/example/orig/Main.greet:()L*;`, without the platform name `B:com/example/orig/Main:L*;`) |
 
 The names the platform holds are a constructor parameter of `Fingerprinter`, built from
 the `--platform` jar by `PlatformNames`
@@ -114,9 +118,54 @@ names of every method of every class of the jar that is neither static nor priva
 names no program may rename without breaking an override. The initializers are not in
 the set: no method overrides them, and the `D` token keeps them by its own rule. Without
 `--platform` the set is empty, and every `D` token but the initializers carries the
-shape alone. The `F` tokens on internal anchors and the relational `B`/`BC`/`SUB`
-tokens, the weights `ln(N/df)` and the verdicts are later stages (2.3, 3); this document
-grows with them.
+shape alone.
+
+## The relational indexes and the anchor resolver (stage 2)
+
+`MatchIndexes`
+(`src/main/java/annotate4j/classfile/manipulator/match/MatchIndexes.java`) builds three
+indexes over the fingerprints of the input and the relational reads beside them:
+
+- **owner → referencers** — the classes that reference a member of the owner: the `F`
+  tokens of the fingerprints spell the external owners, the relational reads hold the
+  owners of the input, because a token never spells an internal name;
+- **class → creators and casters** — `new`/`anewarray`/`multianewarray` stand in the
+  creators list, `checkcast`/`instanceof` in the casters list, always different lists of
+  one class; the external classes come out of the `C`-token kinds of the fingerprints,
+  the classes of the input out of the relational reads, and the array creation stands
+  under the class the operand names (the component of `anewarray`, the array class of
+  `multianewarray`);
+- **supertype → subtypes** — the internal superclasses and interfaces of the relational
+  reads.
+
+`ClassRelations`
+(`src/main/java/annotate4j/classfile/manipulator/match/ClassRelations.java`) is the
+per-class read behind the two internal indexes: the superclass and the interfaces of the
+input with their names, the references the five creating and casting opcodes make to the
+classes of the input (the component class of `anewarray`; the array class of
+`multianewarray` names no member of the input, so it stands in the `C` tokens, not here),
+and the member references whose owner is a class of the input. It is produced by
+`Fingerprinter.relations(ClassFile, Set<String> inputNames)` over the same
+`code[]` offsets the tokens come from.
+
+`AnchorResolver`
+(`src/main/java/annotate4j/classfile/manipulator/match/AnchorResolver.java`) turns the
+indexes into tokens when anchors are bound. The anchors are a parameter — the map from
+the obfuscated binary name to the original binary name (stage 3 binds them from the
+base, the tests build them explicitly). For one class of the input the resolver gives:
+
+- `F:` — the references of the class to the members of an anchor, with the original name
+  of the anchor; the member name only when the platform holds it, the descriptor as the
+  shape;
+- `BC:` — one token per creating or casting reference to an anchor;
+- `SUB:` — the supertypes that are anchors;
+- `B:` — the back-links: which anchors reference the members of this class, with the
+  original name of the anchor source and the platform rule of the `F` token.
+
+Every token spells the original name, never the name of the input; without anchors — an
+empty map — the resolver gives nothing, which is the behaviour of every pass before the
+first anchor is bound. The tokens come out sorted and repeated as their references are:
+the evidence is a multiset, like the fingerprint itself.
 
 ## The platform jar and the composite provider (stage 2)
 
