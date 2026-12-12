@@ -128,4 +128,59 @@ is kept verbatim. The category counts are pinned by `MappingFileBenchTest`, whic
 against the dataset when `-Dbench.dataset=` names it and skips with an explicit reason
 otherwise.
 
+## The truth model (task 1.2a)
+
+`MatchTruth` holds, for one class of the input:
+
+- `primaryOriginal` — the single class-line original, when there is exactly one;
+- `classSources` — all class-line originals;
+- `contributors` — `classSources` ∪ the owners the member lines name;
+- `truthCompleteness` — `complete` when the class lines name the class, `partial` when
+  only member owners speak, `unknown` when nothing speaks;
+- the kind `LIBRARY` / `APP` / `VENDORED`: an original compiled into the application is
+  `APP`, an application original under one of the vendored prefixes of the dataset
+  manifest is `VENDORED` (the bench vendors the sherpa-onnx Kotlin API under `com/k2fsa/`,
+  64 classes — without the separate kind a correct LIBRARY verdict on them reads as a
+  false one and the gates break), everything else is `LIBRARY`; an application
+  contributor anywhere in the truth makes the whole class `APP`.
+
+Classes with `truthCompleteness=unknown` leave every denominator of the evaluation; they
+are never counted as `LIBRARY`. One reading of the truth is deliberately narrower here
+than in the prototype evaluator of the fresh checks: the prototype counted the
+class-line originals only for blocks that also hold member lines, which dropped the
+memberless kept classes (100 of the bench dataset) out of every denominator. The truth
+model counts the class lines, as the plan defines; the dataset numbers under this
+semantics are `MatchTruthBenchTest`'s pins: 3969 credible, LIBRARY 3332, APP 573,
+VENDORED 64, unique primaries 2823 (the fresh-checks report counted 3741 credible and
+2600 primaries under its narrower reading; the conclusions of both readings are the
+same).
+
+## The evaluation (task 1.3)
+
+`MatchEvaluation` reads a report TSV and the truth model and counts, always over every
+class with credible truth including the kept ones:
+
+- the confusion matrix truth kind → verdict, with the vendored classes called LIBRARY
+  beside the application kind, not inside it;
+- the executable `LIBRARY` recall over `LIBRARY` truth, with and without the wave2
+  additions of a baseline report, and the false `LIBRARY` on `APP` truth — the hard gate
+  of the plan (≤ 1%), with the wave2 share of the falses;
+- the primary names where one class-line original exists outside the synthesized
+  classes: top1 exact, primary in alternatives, wrong same-kind and wrong other-kind
+  (the zero gate);
+- the source sets against the class-line originals: any contained, the exact set, micro
+  recall and micro precision;
+- the truth coverage of the report;
+- against a baseline report: the wave2 additions — verdicts where the baseline said
+  `UNKNOWN` — with their recall distribution.
+
+The blocker census of plan decision D23 is filled by the stages 3–4; the text rendering
+mirrors the fresh checks of 2026-12-12 so the prototype and the implementation read the
+same way. The dataset numbers under this evaluation are `MatchEvaluationBenchTest`'s
+pins: the safe default recalls 935 classes (28.0%) with 0 false `LIBRARY` and 0
+wrong-kind names, `minR` 0.50 recalls 1089 with 2 falses, BEST5 recalls 1296 with the
+231 wave2 additions and no new false ones, and the library-only base recalls 1298 with
+5 falses — the same order of conclusions as the fresh-checks report, under the truth
+semantics of this repository.
+
 *Last updated: 2026-12-12*
