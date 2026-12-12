@@ -187,4 +187,17 @@ wrong-kind names, `minR` 0.50 recalls 1089 with 2 falses, BEST5 recalls 1296 wit
 5 falses — the same order of conclusions as the fresh-checks report, under the truth
 semantics of this repository.
 
+## Normalization sanity (task 1.5, the P2 seed)
+
+`MethodHashSanityTest` compiles the fixture application twice without R8 and normalizes
+every method body into its opcode sequence through the `InstructionWalker` of the model:
+the operands — the constant pool indexes and the branch offsets — do not take part, the
+opcodes do. On the fixture the normalization is exact: **28 bodies out of 28 come out
+identical, including all 22 short bodies (at most eight instructions)**, with the catch
+and switch methods as buckets of their own (one body each, never excluded). The
+orientation of the plan stands: at least 85% of the short bodies must normalize
+identically for the P2 method-level index to be seeded; the bench measured 88% on the
+dex2jar output of the audit, where the converter rebuilds exactly the catch and switch
+methods — the buckets the test counts separately.
+
 *Last updated: 2026-12-12*

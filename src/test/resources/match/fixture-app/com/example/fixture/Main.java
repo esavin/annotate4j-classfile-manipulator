@@ -7,7 +7,9 @@ public class Main {
         Shape r = new Rect(4);
         int n = Lambdas.compute(args.length);
         Strings s = new Strings();
+        Branches b = new Branches();
         System.out.println(Greeters.INSTANCE.greet() + ";" + c.describe() + ";" + r.describe()
-                + ";" + n + ";" + s.label() + ";" + Lambdas.order().compare("a", "b"));
+                + ";" + n + ";" + s.label() + ";" + Lambdas.order().compare("a", "b")
+                + ";" + b.grade(n) + ";" + b.safe(n, 1));
     }
 }

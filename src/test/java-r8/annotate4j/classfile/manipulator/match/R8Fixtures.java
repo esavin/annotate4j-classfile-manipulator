@@ -190,6 +190,7 @@ public final class R8Fixtures {
                 "com/example/fixture/Unused.java",
                 "com/example/fixture/Lambdas.java",
                 "com/example/fixture/Strings.java",
+                "com/example/fixture/Branches.java",
                 "com/example/fixture/Main.java");
         for (String name : names) {
             try (InputStream in = R8Fixtures.class.getResourceAsStream(SOURCES + name)) {

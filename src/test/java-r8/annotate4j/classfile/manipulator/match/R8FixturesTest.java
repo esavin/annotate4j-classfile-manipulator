@@ -31,7 +31,7 @@ import java.util.zip.ZipInputStream;
 public class R8FixturesTest {
 
     /** The classes the fixture application compiles into, including the anonymous comparator. */
-    private static final int INPUT_CLASSES = 10;
+    private static final int INPUT_CLASSES = 11;
 
     /** The classes the keep rules protect: the entry point and the kept interface. */
     private static final List<String> KEPT = List.of(
