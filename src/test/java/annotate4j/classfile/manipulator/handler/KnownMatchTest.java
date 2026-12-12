@@ -81,6 +81,33 @@ public class KnownMatchTest {
                         "--mapping", "/nonexistent/mapping.txt"}, new PrintStream(OutputStreamNull.INSTANCE)));
     }
 
+    public void thePlatformOptionIsRecordedInTheSummary() throws Exception {
+        Path input = inputJar();
+        Path platform = JarFixtures.jar()
+                .add(JarFixtures.file("android/view/View.class", new byte[]{(byte) 0xCA, (byte) 0xFE, 0, 0}))
+                .write(Files.createTempDirectory("known-match").resolve("android.jar"));
+        Path report = Files.createTempDirectory("known-match").resolve("match-report.tsv");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int exitCode = new KnownMatch().run(new String[]{
+                "--report", report.toString(), "--platform", platform.toString(), input.toString()},
+                new PrintStream(out, true, StandardCharsets.UTF_8));
+        Assert.assertEquals(exitCode, 0, "the platform of the run is fine for the skeleton");
+        Assert.assertTrue(out.toString(StandardCharsets.UTF_8).contains("platform: " + platform),
+                "the effective options name the platform: " + out.toString(StandardCharsets.UTF_8));
+    }
+
+    public void theRunWithoutAPlatformRecordsNoPlatform() throws Exception {
+        Path input = inputJar();
+        Path report = Files.createTempDirectory("known-match").resolve("match-report.tsv");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int exitCode = new KnownMatch().run(new String[]{
+                "--report", report.toString(), input.toString()},
+                new PrintStream(out, true, StandardCharsets.UTF_8));
+        Assert.assertEquals(exitCode, 0);
+        Assert.assertFalse(out.toString(StandardCharsets.UTF_8).contains("platform:"),
+                "without --platform the summary names no platform: " + out.toString(StandardCharsets.UTF_8));
+    }
+
     public void expectMappingEvaluatesTheOwnReport() throws Exception {
         Path input = inputJar();
         Path report = Files.createTempDirectory("known-match").resolve("match-report.tsv");

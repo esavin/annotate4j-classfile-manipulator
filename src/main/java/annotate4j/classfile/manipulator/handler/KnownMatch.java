@@ -153,6 +153,9 @@ public final class KnownMatch {
         }
         summary.append("known: ").append(options.known.size()).append(" library sources, ")
                 .append(options.knownApp.size()).append(" application sources\n");
+        if (options.platform != null) {
+            summary.append("platform: ").append(options.platform).append('\n');
+        }
         summary.append("rules: ").append(options.rule.isBlank() ? "the defaults of stage 3" : options.rule)
                 .append('\n');
         List<String> lines = new ArrayList<>();

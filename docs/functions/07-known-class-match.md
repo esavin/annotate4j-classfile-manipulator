@@ -12,8 +12,9 @@ the mapping reader, the truth model and the evaluation it builds on live in
 Stage 1 ships the plumbing: the command line, the report TSV, the summary with its
 `RESULT:` line, the exit codes and the evaluation mode. Stage 2 adds the foundation the
 matcher of stage 3 compares on: the fingerprint of one class — the structural facts and
-the local tokens `S`, `N`, `C`, `F`, `D`, `V` (see below). Until the matcher arrives,
-every class of the input is `UNKNOWN` with the problem code `M-NOT-BUILT`.
+the local tokens `S`, `N`, `C`, `F`, `D`, `V` (see below) — and the platform names with
+the composite provider of external declarations over the platform jar. Until the matcher
+arrives, every class of the input is `UNKNOWN` with the problem code `M-NOT-BUILT`.
 
 ## Command line
 
@@ -28,8 +29,12 @@ java -cp <classes> annotate4j.classfile.manipulator.handler.KnownMatch \
 - `--known <path>` — the base of the libraries, repeatable: a jar, a directory of jars
   or an `.aar` (its `classes.jar` is read).
 - `--known-app <path>` — the base of the application classes, repeatable, same shapes.
-- `--platform <path>` — the platform jar the members resolve against; accepted from
-  stage 1, used from stage 2.
+- `--platform <path>` — the platform jar the members resolve against, for example
+  `android.jar` (stage 2): the composite provider of the external declarations reads the
+  classes of the jar first and falls back to the platform of the running machine behind
+  it, so the classes of the JDK stay known — android.jar does not replace the platform
+  of the machine. The run names the platform in its summary with a `platform: <path>`
+  line; without the option the provider of the machine answers alone.
 - `--mapping <path>` — the mapping of the run; the truth and the evaluation read it.
 - `--expect-mapping` — after the run, evaluate the report of the run against the
   mapping and add the metrics of the plan section 6 to the summary.
@@ -102,11 +107,31 @@ The tokens and their normalization:
 | `D:` | form of a declared method | `method_info` | descriptor shape, `L*;` for every class type; the name only for `<init>`, `<clinit>` and the names the platform holds (`D:<init>:()V`, otherwise `D:(L*;)L*;`) |
 | `V:` | form of a declared field descriptor | `field_info` | the descriptor shape: `V:I`, `V:[I`, `V:L*;` |
 
-The names the platform holds are a constructor parameter of `Fingerprinter` — the names
-of the methods no program may rename without breaking an override. Without a platform
-(the `--platform` path arrives with the task 2.2) the set is empty, and every `D` token
-but the initializers carries the shape alone. The `F` tokens on internal anchors and the
-relational `B`/`BC`/`SUB` tokens, the weights `ln(N/df)` and the verdicts are later
-stages (2.3, 3); this document grows with them.
+The names the platform holds are a constructor parameter of `Fingerprinter`, built from
+the `--platform` jar by `PlatformNames`
+(`src/main/java/annotate4j/classfile/manipulator/match/PlatformNames.java`): the plain
+names of every method of every class of the jar that is neither static nor private — the
+names no program may rename without breaking an override. The initializers are not in
+the set: no method overrides them, and the `D` token keeps them by its own rule. Without
+`--platform` the set is empty, and every `D` token but the initializers carries the
+shape alone. The `F` tokens on internal anchors and the relational `B`/`BC`/`SUB`
+tokens, the weights `ln(N/df)` and the verdicts are later stages (2.3, 3); this document
+grows with them.
+
+## The platform jar and the composite provider (stage 2)
+
+With `--platform` given, the external declarations of the run are read by
+`CompositeExternalDeclarationProvider`
+(`src/main/java/annotate4j/classfile/manipulator/link/CompositeExternalDeclarationProvider.java`):
+the platform jar first — `PlatformJarExternalDeclarationProvider` projects the classes it
+holds straight out of their class files, no class of the jar is loaded into the machine —
+and the platform of the running machine behind it. The classes of the JDK stay known with
+a platform given, and the android classes are known only with the jar. One cache serves
+both sources: a name is asked for once, every answer — a projection or an empty one — is
+kept, and two queries of one name give one answer. The projection carries the whole
+makeup the renaming needs: the flags, the superclass and the interfaces, every field,
+method and constructor, and the signature-polymorphic methods of `MethodHandle` and
+`VarHandle` marked by their own class-file bytes. The provider is what a run hands to
+`new Renamer(space, options, externals)`; the wiring of the matcher — stage 3.
 
 *Last updated: 2026-12-13*

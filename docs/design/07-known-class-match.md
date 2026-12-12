@@ -265,4 +265,66 @@ On the fixture the fingerprints compare through `Map<String, Fingerprint>` keyed
 binary name; the equality of `Fingerprint` covers the facts, every token and every
 incomplete-read fact, which is what the renaming invariant above asserts.
 
+## The platform jar, its names and its projection (task 2.2)
+
+`--platform` names the platform jar of the run — `android.jar` for the bench. Two
+readings of the jar share one rule: **the class file speaks for itself** — every class is
+read through the class space of the project
+(`ClassSpace.load` / `ClassFileEntry.classFile()`, the same models the renaming edits),
+and no class of the jar is loaded into the running machine. A jar the model cannot read
+is a platform without classes: every query answers empty, nothing throws.
+
+### The set of the overridable names
+
+`PlatformNames.of(platformJar)`
+(`src/main/java/annotate4j/classfile/manipulator/match/PlatformNames.java`) reads every
+class file of the jar once, in the order the jar holds it, and keeps the plain name of
+every `method_info` whose `access_flags` carry neither `ACC_STATIC` nor `ACC_PRIVATE`.
+These are the names the platform pins: a class of the application may override,
+inherit or implement such a method, and the renaming of the name in the application
+would break the override — so the fingerprint must not treat a `D` token of that name as
+renameable evidence. The set is sorted and parameterizes
+`Fingerprinter(Set<String> platformNames)`; without a platform it is empty, and the `D`
+token keeps only the initializers, which the set never holds: nothing overrides an
+initializer, and the `D` rule of task 2.1 keeps `<init>` and `<clinit>` by its own
+clause.
+
+### The projection the renaming reads
+
+`PlatformJarExternalDeclarationProvider`
+(`src/main/java/annotate4j/classfile/manipulator/link/PlatformJarExternalDeclarationProvider.java`)
+projects a class of the jar into the `ExternalClass`/`ExternalMember` model of the
+linkage package: the `access_flags` of the class file, the superclass of
+`super_class` — none for an interface, as the provider of the machine spells it —, the
+direct interfaces, and every declared field, method and constructor with the flags of
+the class file. A method of `java/lang/invoke/MethodHandle` or
+`java/lang/invoke/VarHandle` whose descriptor names exactly one parameter of
+`Object[]` and whose flags carry `ACC_NATIVE` and `ACC_VARARGS` is marked signature
+polymorphic (the JVM specification, section 2.9.3) — by the bytes of the jar itself, so
+a jar that ships the two classes under its own major version projects the same answers
+the reflection-based provider gives for the classes of the machine. An array type is
+unknown here — no jar holds one; the fallback serves it.
+
+### The composite and its boundaries
+
+`CompositeExternalDeclarationProvider`
+(`src/main/java/annotate4j/classfile/manipulator/link/CompositeExternalDeclarationProvider.java`)
+holds the jar provider and `ExternalDeclarationProvider.platform()` behind it, asked in
+this order, with one cache over both sources: a binary name is resolved once, and the
+answer — the projection of the jar, the projection of the machine, or the empty one — is
+kept, so two queries of one name give one answer and the run is deterministic. The
+boundary is the plan's own: **android.jar does not replace the platform of the machine.**
+The jar stands in front of it — the classes of the JDK stay known with `--platform`
+given (an Android-only provider would make every one of them unknown), and the classes
+of the jar are known only with the jar, since the machine does not load them. The
+composite is what the tests hand to `new Renamer(space, options, externals)`:
+`PlatformRenamerTest` renames a method of a class that extends the android `View` of the
+synthetic fixture jar — with the composite the report holds no problem of an unknown
+external declaration, with `ExternalDeclarationProvider.none()` the same rename names
+the ancestor unknown (`W-EXTERNAL-UNKNOWN`: a warning by default, an error under
+`strictExternal(true)`); a class rename under the composite applies and keeps every
+android reference. The wiring of the provider into the handler and the matcher —
+stage 3; the summary of the run already names the platform with its
+`platform: <path>` line.
+
 *Last updated: 2026-12-13*
