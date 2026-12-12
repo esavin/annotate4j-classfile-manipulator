@@ -59,8 +59,11 @@ and unpacked content), so a fixture change cannot disguise itself as a matcher c
 
 The profile `r8-fixtures` in `pom.xml` (activation property `r8-fixtures`, run as
 `-Pr8-fixtures`) adds the test source root `src/test/java-r8` and the test dependency
-`com.android.tools:r8:${r8.version}` — `9.6.0-alpha09` by default, the R8 bundled with the
-AGP 9.5.3 of the bench (the version line of its `--version` names the same build hash).
+`com.android.tools:r8:${r8.version}` — `9.6.0-alpha09` by default. The compiler the bench
+dataset was actually built by is **R8 9.5.29** (the header of the dataset mapping says so);
+that version is embedded in the Android Gradle plugin and is not published to Google
+Maven, so the profile pins the nearest published version of the same lineage and
+`-Dr8.version=` switches between the pinned versions (for instance the stable `9.6.1`).
 The repository `https://maven.google.com` exists only inside the profile, so an ordinary
 offline build neither downloads nor compiles nor runs any R8 test.
 
@@ -92,5 +95,37 @@ evaluation expectations of the stage refer to this manifest and to the measured 
 `classfile-known-class-match-plan/fresh-checks-2026-12-12.md` next to the plan:
 the safe default gives 28.9% executable `LIBRARY` recall with 0 false `LIBRARY` on
 application truth, BEST5 gives 39.5% with 2, exact primary 96.0–96.4%.
+
+## The mapping reader (task 1.2)
+
+`MappingFile` reads the R8 mapping 2.x format (`annotate4j.classfile.manipulator.match`):
+
+- class lines `original -> obfuscated:` build `originals(obf)` — the class-line originals;
+- member lines — including the position ranges `6:17:void f(...):12:12 -> a` — build
+  `owners(obf)`, the owners the member lines name; a member line may spell several
+  members separated by colons, and a member line without an explicit owner belongs to the
+  original of the class line it follows;
+- marker comments are facts, not errors, wherever they stand: `com.android.tools.r8.synthesized`
+  marks its class (the marker follows the class line, inside the block, indented or not),
+  `sourceFile` names the origin file, `residualsignature` carries the signature of a
+  reshaped member, and an unknown marker id is preserved verbatim as a
+  `MappingFile.Marker` with its attachment;
+- the classes of the `R8$$REMOVED$$CLASS$$n` slots are recognized by their name pattern.
+
+The four truth categories derive from the same facts: kept (one class line with
+`original == obf`), pure (one renamed original), merged (several class lines),
+synthesized (the marker, whatever the class lines are).
+
+Two facts of the bench mapping (R8 9.5.29, the compiler the bench dataset was actually
+built by; the profile of the fixtures pins the published 9.6.0-alpha09, since 9.5.29 is
+not published to Google Maven) are recorded here: **the mapping never repeats a class
+line** — a merged class names its originals through the member owners, not through class
+lines (the dataset: 4643 classes, 118 kept, 3379 pure, 0 merged by class lines, 1146
+synthesized, 673 removed slots); and **R8 abbreviates the package of an owner repeated
+from a nearby member line** (`_BOUNDARY.FileProcessEntry` for
+`_COROUTINE._BOUNDARY.FileProcessEntry`), so an owner is not always fully qualified and
+is kept verbatim. The category counts are pinned by `MappingFileBenchTest`, which runs
+against the dataset when `-Dbench.dataset=` names it and skips with an explicit reason
+otherwise.
 
 *Last updated: 2026-12-12*

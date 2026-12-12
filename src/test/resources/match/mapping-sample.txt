@@ -1,0 +1,89 @@
+# compiler: R8
+# compiler_version: 9.5.29
+# min_api: 26
+# common_typos_disable
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+# pg_map_id: 421af32db571517d07e9499de901bffe43ff831ff98a77ce10881a43ec2a35a2
+# pg_map_hash: SHA-256 9c1ec1744cd7bedd8f51057322aba948e2893e02c8478b065d427c56de74baf9
+_COROUTINE.ArtificialStackFrames -> R8$$REMOVED$$CLASS$$0:
+# {"id":"sourceFile","fileName":"CoroutineDebugging.kt"}
+_COROUTINE.ArtificialStackFramesUnsafe -> td:
+# {"id":"sourceFile","fileName":"R8$$SyntheticClass"}
+# {"id":"com.android.tools.r8.synthesized"}
+    sun.misc.Unsafe unsafe -> a
+      # {"id":"com.android.tools.r8.synthesized"}
+    0:76:void ArtificialStackFramesUnsafe.<clinit>():0:0 -> <clinit>
+      # {"id":"com.android.tools.r8.synthesized"}
+_COROUTINE.CoroutineDebuggingKt -> R8$$REMOVED$$CLASS$$1:
+# {"id":"sourceFile","fileName":"CoroutineDebugging.kt"}
+_COROUTINE._BOUNDARY -> u23:
+# {"id":"sourceFile","fileName":"CoroutineDebugging.kt"}
+    kotlin.jvm.functions.Function2 kotlinx.coroutines.internal.ThreadContextKt.findOne -> A
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lw72;"}
+    kotlin.jvm.functions.Function2 kotlinx.coroutines.internal.ThreadContextKt.updateState -> B
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lw72;"}
+    androidx.lifecycle.viewmodel.CreationExtras$Key androidx.lifecycle.ViewModelProvider.VIEW_MODEL_KEY -> C
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Ljs1;"}
+    float[] androidx.compose.animation.core.ArcSplineKt.OurPercentCache -> a
+    kotlin.jvm.functions.Function4 androidx.navigation.compose.ComposableSingletons$ComposeNavigatorKt.lambda$127448943 -> b
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lcs;"}
+    java.lang.Object androidx.compose.runtime.CompositionKt.PendingApplyNoModifications -> c
+    androidx.compose.ui.text.PlatformTextStyle androidx.compose.material3.internal.DefaultPlatformTextStyle_androidKt.DefaultPlatformTextStyle -> d
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Ljp1;"}
+    double[][] androidx.compose.material3.internal.colorUtil.HctSolver.SCALED_DISCOUNT_FROM_LINRGB -> e
+    double[][] androidx.compose.material3.internal.colorUtil.HctSolver.LINRGB_FROM_SCALED_DISCOUNT -> f
+    double[] androidx.compose.material3.internal.colorUtil.HctSolver.Y_FROM_LINRGB -> g
+    double[] androidx.compose.material3.internal.colorUtil.HctSolver.CRITICAL_PLANES -> h
+    androidx.compose.foundation.text.KeyMapping androidx.compose.foundation.text.KeyMappingKt.defaultKeyMapping -> i
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lq1;"}
+    java.util.Comparator androidx.compose.foundation.lazy.layout.LazyLayoutMeasuredItemKt.LazyLayoutMeasuredItemIndexComparator -> j
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lg5;"}
+    java.lang.StackTraceElement[] androidx.compose.runtime.internal.PlatformOptimizedCancellationException_jvmKt.EmptyStackTraceElements -> k
+    byte[] androidx.profileinstaller.ProfileVersion.V015_S -> l
+    byte[] androidx.profileinstaller.ProfileVersion.V010_P -> m
+    byte[] androidx.profileinstaller.ProfileVersion.V009_O_MR1 -> n
+    byte[] androidx.profileinstaller.ProfileVersion.V005_O -> o
+    byte[] androidx.profileinstaller.ProfileVersion.V001_N -> p
+    byte[] androidx.profileinstaller.ProfileVersion.METADATA_V001_N -> q
+    byte[] androidx.profileinstaller.ProfileVersion.METADATA_V002 -> r
+    androidx.lifecycle.viewmodel.CreationExtras$Key androidx.lifecycle.SavedStateHandleSupport.SAVED_STATE_REGISTRY_OWNER_KEY -> s
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lns1;"}
+    androidx.lifecycle.viewmodel.CreationExtras$Key androidx.lifecycle.SavedStateHandleSupport.VIEW_MODEL_STORE_OWNER_KEY -> t
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Ljs1;"}
+    androidx.lifecycle.viewmodel.CreationExtras$Key androidx.lifecycle.SavedStateHandleSupport.DEFAULT_ARGS_KEY -> u
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lns1;"}
+    androidx.compose.ui.geometry.Rect androidx.compose.foundation.text.selection.SelectionManagerKt.invertedInfiniteRect -> v
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lax1;"}
+    java.lang.Object androidx.compose.runtime.snapshots.SnapshotStateMapKt.sync -> w
+    java.lang.StackTraceElement[] androidx.compose.ui.input.pointer.SuspendingPointerInputFilter_jvmAndAndroidKt.EmptyStackTraceElements -> x
+    kotlinx.coroutines.internal.Symbol kotlinx.coroutines.internal.ThreadContextKt.NO_THREAD_ELEMENTS -> y
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lco1;"}
+    kotlin.jvm.functions.Function2 kotlinx.coroutines.internal.ThreadContextKt.countAll -> z
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lw72;"}
+    2:5:void androidx.compose.animation.core.ArcSplineKt.<clinit>():388:388 -> <clinit>
+    6:11:void androidx.navigation.compose.ComposableSingletons$ComposeNavigatorKt.<clinit>():62:62 -> <clinit>
+    12:19:androidx.compose.runtime.internal.ComposableLambda androidx.compose.runtime.internal.ComposableLambdaKt.composableLambdaInstance(int,boolean,java.lang.Object):1373:1373 -> <clinit>
+    12:19:void androidx.navigation.compose.ComposableSingletons$ComposeNavigatorKt.<clinit>():62 -> <clinit>
+    20:21:void androidx.navigation.compose.ComposableSingletons$ComposeNavigatorKt.<clinit>():62:62 -> <clinit>
+    22:28:void androidx.compose.runtime.CompositionKt.<clinit>():393:393 -> <clinit>
+    29:30:void androidx.compose.material3.internal.DefaultPlatformTextStyle_androidKt.<clinit>():25:25 -> <clinit>
+    31:36:void androidx.compose.ui.text.PlatformTextStyle.<init>(boolean):57:57 -> <clinit>
+    31:36:void androidx.compose.material3.internal.DefaultPlatformTextStyle_androidKt.<clinit>():25 -> <clinit>
+    37:39:void androidx.compose.ui.text.PlatformTextStyle.<init>(boolean):56:56 -> <clinit>
+    37:39:void androidx.compose.material3.internal.DefaultPlatformTextStyle_androidKt.<clinit>():25 -> <clinit>
+    40:42:void androidx.compose.material3.internal.DefaultPlatformTextStyle_androidKt.<clinit>():25:25 -> <clinit>
+    43:47:void androidx.compose.material3.internal.colorUtil.HctSolver.<clinit>():46:46 -> <clinit>
+    48:52:void androidx.compose.material3.internal.colorUtil.HctSolver.<clinit>():47:47 -> <clinit>
+    53:61:void androidx.compose.material3.internal.colorUtil.HctSolver.<clinit>():48:48 -> <clinit>
+    62:63:void androidx.compose.material3.internal.colorUtil.HctSolver.<clinit>():45:45 -> <clinit>
+    64:68:void androidx.compose.material3.internal.colorUtil.HctSolver.<clinit>():54:54 -> <clinit>
+    69:73:void androidx.compose.material3.internal.colorUtil.HctSolver.<clinit>():55:55 -> <clinit>
+_COROUTINE._BOUNDARY -> u23:
+# {"id":"sourceFile","fileName":"CoroutineDebugging.kt"}
+    kotlin.jvm.functions.Function2 kotlinx.coroutines.internal.ThreadContextKt.findOne -> A
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lw72;"}
+    kotlin.jvm.functions.Function2 kotlinx.coroutines.internal.ThreadContextKt.updateState -> B
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Lw72;"}
+    androidx.lifecycle.viewmodel.CreationExtras$Key androidx.lifecycle.ViewModelProvider.VIEW_MODEL_KEY -> C
+      # {"id":"com.android.tools.r8.residualsignature","signature":"Ljs1;"}
+    float[] androidx.compose.animation.core.ArcSplineKt.OurPercentCache -> a
