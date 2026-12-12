@@ -200,4 +200,69 @@ identically for the P2 method-level index to be seeded; the bench measured 88% o
 dex2jar output of the audit, where the converter rebuilds exactly the catch and switch
 methods — the buckets the test counts separately.
 
-*Last updated: 2026-12-12*
+## The fingerprint (task 2.1)
+
+`Fingerprinter` reads the immutable `Fingerprint` of one class of the input
+(`src/main/java/annotate4j/classfile/manipulator/match/Fingerprint.java`): the
+structural facts — the kind from the access flags (`CLASS`/`INTERFACE`/`ANNOTATION`/
+`ENUM`), the category of the superclass (`NONE`/`OBJECT`/`INTERNAL`/`EXTERNAL`, the name
+is not kept), the number of interfaces and the counters of fields, methods and
+constructors — and the multiset of the local tokens `S`, `N`, `C`, `F`, `D`, `V` of the
+plan section 4.3. The normalization of every token is tabled in
+[the function document](../functions/07-known-class-match.md); the decisions behind it:
+
+- **Operands come out of `code[]`, not out of an instruction model.** The offsets the
+  `InstructionWalker` of the model gives are the only reading of the method bodies — the
+  match package imports no `annotate4j.classfile.structure.operation`, and the guard
+  `MatchArchitectureTest` fails the build that breaks the rule. A fingerprint and a walk
+  of the same bytes therefore cannot disagree silently.
+- **A token never spells an internal name.** External is a class that is not in the
+  input; `C` and `F` tokens name external classes and members only, `D` and `V` tokens
+  spell shapes (`L*;` for every class type, through the `Descriptors` of the model).
+  This is what makes the local fingerprint survive a renaming: `FingerprintRenamerTest`
+  renames a class of the compiled fixture through `Renamer` and checks the fingerprint of
+  the renamed class and of its user unchanged, token for token.
+- **Integer constants by value, fractional by bits.** `N:i:` holds the value (an
+  `iconst`/`bipush`/`sipush`/`lconst` operand or a `CONSTANT_Integer_info`/`_Long_info`
+  constant), `N:f:` and `N:d:` hold the raw bits of `CONSTANT_Float_info` and
+  `CONSTANT_Double_info` — the value a `float`/`double` literal survives, the decimal
+  text does not. A constant no token names — a `CONSTANT_MethodType_info`,
+  `CONSTANT_MethodHandle_info` or a dynamic constant — is skipped: the plan keeps
+  `invokedynamic` out of the first version, and the classfile output of the fixture
+  pipeline does not desugar lambdas (recorded under the fixtures above).
+- **A `D` token keeps a name only when nothing may rename it.** `<init>` and
+  `<clinit>` always; a platform name — the constructor parameter `Fingerprinter(Set)` of
+  the names the platform jar holds (the task 2.2 reads the set from `--platform`) — when
+  given. Without a platform every other method is its descriptor shape alone
+  (`D:(L*;)L*;`), because the name an obfuscator may have renamed carries no evidence.
+
+### Why the counters are not proof
+
+The counters survive a renaming — renaming changes names, not the number of members —
+but they survive every other class of the same shape too. The plan section 3.3 splits
+what survives obfuscation into what *identifies* (the string and numeric constants, the
+member shapes, the external names — the tokens above) and what merely *narrows*: two
+classes with the same counters are the norm in a library (the fixture `Circle` and `Rect`
+are built exactly alike on purpose). A counter mismatch is a hard veto — the candidate
+of the base cannot be this class — but a match of the counters proves nothing, so the
+matcher (stage 3) uses them as the compatibility filter of the plan section 4.5 and never
+as score evidence.
+
+### The policy of an incomplete `code[]`
+
+A `code[]` array the `InstructionWalker` cannot decode to its end — an undefined opcode,
+an instruction that runs past the array — stops the tokens at
+`Walk.getProblemOffset()`: the instructions before the problem stand, the rest are not
+guessed. The fingerprint adds one `IncompleteCode` fact per method with the member it
+happened in, the offset and the text of `Walk.getProblem()`, and `fullyDecoded()` says
+`false`. The fact is part of the fingerprint's equality, so a comparison cannot hide it,
+and the report of the run carries it — the read was cut short and says so, instead of
+silently truncating the class to a shorter token list. `FingerprinterTest` builds such a
+method by hand (an undefined opcode after an `iconst_1`) and pins the tokens before the
+problem, the offset and the problem text.
+
+On the fixture the fingerprints compare through `Map<String, Fingerprint>` keyed by the
+binary name; the equality of `Fingerprint` covers the facts, every token and every
+incomplete-read fact, which is what the renaming invariant above asserts.
+
+*Last updated: 2026-12-13*

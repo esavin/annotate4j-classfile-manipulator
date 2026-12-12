@@ -10,9 +10,10 @@ the mapping reader, the truth model and the evaluation it builds on live in
 [Known-Class Match — the Bench](../design/07-known-class-match.md).
 
 Stage 1 ships the plumbing: the command line, the report TSV, the summary with its
-`RESULT:` line, the exit codes and the evaluation mode. The matcher itself arrives in
-stage 3; until then every class of the input is `UNKNOWN` with the problem code
-`M-NOT-BUILT`.
+`RESULT:` line, the exit codes and the evaluation mode. Stage 2 adds the foundation the
+matcher of stage 3 compares on: the fingerprint of one class — the structural facts and
+the local tokens `S`, `N`, `C`, `F`, `D`, `V` (see below). Until the matcher arrives,
+every class of the input is `UNKNOWN` with the problem code `M-NOT-BUILT`.
 
 ## Command line
 
@@ -68,4 +69,44 @@ section 4.6:
 
 Two runs of one command line write byte-identical reports: the match is deterministic.
 
-*Last updated: 2026-12-12*
+## The fingerprint of one class (stage 2)
+
+`Fingerprinter` (`src/main/java/annotate4j/classfile/manipulator/match/Fingerprinter.java`)
+reads the immutable `Fingerprint` of one class of the model
+(`annotate4j.classfile.structure.ClassFile`): the structural facts and the multiset of
+the local tokens below, each a string with a type prefix. A token never spells a class of
+the input: external is a class that is not in the input, and the renaming of the input
+changes no token — the local fingerprint of every class survives a renaming of the class
+and of every internal class it names.
+
+The operands of the instructions are read out of the raw `code[]` array at the offsets
+`InstructionWalker.walk(byte[])` of the model gives
+([InstructionWalker](https://github.com/esavin/annotate4j-classfile/blob/master/src/main/java/annotate4j/classfile/utils/InstructionWalker.java));
+the package imports no instruction model. An array the walk cannot decode to its end
+gives the tokens of the instructions before the problem offset and one fact of an
+incomplete read per method, which the report carries instead of silently truncating.
+
+The facts: the kind (`CLASS`/`INTERFACE`/`ANNOTATION`/`ENUM`, from the access flags), the
+category of the superclass (`NONE`/`OBJECT`/`INTERNAL`/`EXTERNAL`, without the name), the
+number of interfaces and the counters of fields, methods and constructors. The counters
+are the compatibility filter of the plan section 4.5 — a veto, never a proof.
+
+The tokens and their normalization:
+
+| prefix | what | from | normalization |
+|---|---|---|---|
+| `S:` | string constant | `ldc`, `ldc_w` → `CONSTANT_String_info` | the string, as is (`S:label-42`) |
+| `N:` | numeric constant | `ldc`/`ldc_w` → `CONSTANT_Integer_info`/`_Float_info`, `ldc2_w` → `_Long_info`/`_Double_info`; `iconst_m1`…`iconst_5`, `bipush`, `sipush`, `lconst_0`, `lconst_1` | integer by value (`N:i:100000`), fractional by bits (`N:f:1069547520`, `N:d:4612811918334230528`) |
+| `C:` | external class | `new`, `anewarray`, `checkcast`, `instanceof`, `multianewarray` (the array class, `C:[[I`), `ldc` of a class; the superclass; the interfaces; the `Exceptions` attribute | binary name, slash form (`C:java/util/ArrayList`) |
+| `F:` | reference to a member of an external owner | `getstatic`, `putstatic`, `getfield`, `putfield`, `invokevirtual`, `invokespecial`, `invokestatic`, `invokeinterface` | owner, name and descriptor whole (`F:java/lang/Math.abs:(I)I`); an internal owner gives no token |
+| `D:` | form of a declared method | `method_info` | descriptor shape, `L*;` for every class type; the name only for `<init>`, `<clinit>` and the names the platform holds (`D:<init>:()V`, otherwise `D:(L*;)L*;`) |
+| `V:` | form of a declared field descriptor | `field_info` | the descriptor shape: `V:I`, `V:[I`, `V:L*;` |
+
+The names the platform holds are a constructor parameter of `Fingerprinter` — the names
+of the methods no program may rename without breaking an override. Without a platform
+(the `--platform` path arrives with the task 2.2) the set is empty, and every `D` token
+but the initializers carries the shape alone. The `F` tokens on internal anchors and the
+relational `B`/`BC`/`SUB` tokens, the weights `ln(N/df)` and the verdicts are later
+stages (2.3, 3); this document grows with them.
+
+*Last updated: 2026-12-13*
