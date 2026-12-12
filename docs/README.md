@@ -100,6 +100,7 @@ The two main jars share no package.
 - [Class Space and Jar Writing](./functions/04-class-space-and-jar-writing.md) - load jars (multi-release included), directories and class files into one class space and write them back entry by entry
 - [Rename Sweep](./functions/05-rename-sweep.md) - the command line acceptance run over jars: round trip and class/member/family renaming with the oracles of the written jar
 - [Renaming](./functions/06-renaming.md) - classes, packages, members, override/selection families and record components renamed consistently, with the report codes and limits
+- [Known-Class Match](./functions/07-known-class-match.md) - the `KnownMatch` command line: the known bases, the report TSV, the `RESULT:` summary, the exit codes and the `--evaluate`/`--expect-mapping` acceptance run
 
 ## Technical Design Documents
 
