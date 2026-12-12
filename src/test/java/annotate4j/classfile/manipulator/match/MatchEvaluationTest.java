@@ -1,0 +1,114 @@
+package annotate4j.classfile.manipulator.match;
+
+import org.testng.Assert;
+import org.testng.annotations.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The evaluation of a match report (stage 1, task 1.3) on a report whose every metric is
+ * computed by hand: the denominators skip the classes without credible truth, the
+ * vendored kind stands beside the application kind, the synthesized classes stay outside
+ * the name metrics, and the wave2 additions come from the baseline as nameless verdicts.
+ *
+ * @author Eugene Savin
+ */
+@Test(groups = "focused")
+public class MatchEvaluationTest {
+
+    /** The truth: library, application, vendored and synthesized classes. */
+    private static final String MAPPING = String.join("\n",
+            "lib.kept.Maybe -> lib.kept.Maybe:",
+            "lib.renamed.One -> a.a:",
+            "app.renamed.Entry -> a.b:",
+            "app.vendored.Vendor -> a.c:",
+            "# {\"id\":\"com.android.tools.r8.synthesized\"}",
+            "    1:1:void <init>():0:0 -> <init>",
+            "lib.wave.Two -> a.d:",
+            "app.wave.Three -> a.e:",
+            "");
+
+    /** The report: exact, wrong-kind, synthesized, two wave2 verdicts, one unmapped. */
+    private static final String REPORT = String.join("\n",
+            header(),
+            "lib/kept/Maybe\tUNKNOWN\tverdict\t\t1\tUNKNOWN\t\t[]",
+            "a/a\tLIBRARY\tfull\tlib/renamed/One\t2\tLIBRARY\t0,90/0,80/5/1\t[]",
+            "a/b\tLIBRARY\tfull\tapp/wrong/Name\t2\tAPP\t0,80/0,70/4/1\t[]",
+            "a/c\tLIBRARY\tfull\tapp/vendored/Vendor\t4\tLIBRARY\t0,75/0,60/3/1\t[]",
+            "a/d\tLIBRARY\tverdict\t\t5\tLIBRARY\t0,72/0,65/2/1\t[]",
+            "a/e\tLIBRARY\tverdict\t\t5\tAPP\t0,77/0,55/2/1\t[]",
+            "never/mapped\tUNKNOWN\tverdict\t\t\t\t\t[]",
+            "");
+
+    /** The baseline: one wave earlier — only a/a was known. */
+    private static final String BASELINE = String.join("\n",
+            header(),
+            "a/a\tLIBRARY\tfull\tlib/renamed/One\t2\tLIBRARY\t0,90/0,80/5/1\t[]",
+            "");
+
+    private static String header() {
+        return "obf\tverdict\tkind\tnames\tcategory\ttruth_verdict\tstats\ttruth";
+    }
+
+    private static MatchTruth truth() throws IOException {
+        Path file = Files.createTempDirectory("eval").resolve("mapping.txt");
+        Files.writeString(file, MAPPING, StandardCharsets.UTF_8);
+        return MatchTruth.builder()
+                .mapping(MappingFile.parse(file))
+                .appClasses(Set.of("app/renamed/Entry", "app/vendored/Vendor", "app/wave/Three"))
+                .vendoredPrefixes(Set.of("app/vendored/"))
+                .build();
+    }
+
+    public void everyMetricIsTheHandCount() throws Exception {
+        MatchEvaluation evaluation = MatchEvaluation.evaluate(text(REPORT), truth(), null);
+        Assert.assertEquals(evaluation.inputClasses(), 7);
+        // the row outside the mapping leaves the denominators
+        Assert.assertEquals(evaluation.credible(), 6);
+        Assert.assertEquals(evaluation.libraryTruth(), 3);
+        Assert.assertEquals(evaluation.appTruth(), 2);
+        Assert.assertEquals(evaluation.vendoredTruth(), 1);
+        Assert.assertEquals(evaluation.vendoredLibraryVerdicts(), 1,
+                "the vendored class is called LIBRARY and that is correct");
+        Assert.assertEquals(evaluation.libraryRecallCurrent(), 2);
+        Assert.assertEquals(evaluation.libraryRecallExcludingWave2(), 2);
+        Assert.assertEquals(evaluation.libraryRecallPerMille(), 2000 / 3);
+        Assert.assertEquals(evaluation.falseLibraryOnApp(), 2,
+                "a/b is a wrong full match and a/e a wave2 verdict on app truth");
+        Assert.assertEquals(evaluation.falseLibraryPerMille(), 1000);
+        // names: a/a exact, a/b wrong other-kind; the synthesized a/c stays outside
+        Assert.assertEquals(evaluation.fullRows(), 2);
+        Assert.assertEquals(evaluation.top1ExactPrimary(), 1);
+        Assert.assertEquals(evaluation.wrongOtherKind(), 1);
+        Assert.assertEquals(evaluation.wrongSameKind(), 0);
+        Assert.assertEquals(evaluation.top1ExactPerMille(), 500);
+        // sources: a/a hit, a/b miss, a/c hit; the wave2 verdicts have no names
+        Assert.assertEquals(evaluation.sourceRows(), 3);
+        Assert.assertEquals(evaluation.sourceAnyContained(), 2);
+        Assert.assertEquals(evaluation.sourceExactSet(), 2);
+        Assert.assertEquals(evaluation.sourceMicroRecallPerMille(), 2000 / 3);
+    }
+
+    public void wave2ComesFromTheBaseline() throws Exception {
+        MatchEvaluation evaluation = MatchEvaluation.evaluate(text(REPORT), truth(), text(BASELINE));
+        Assert.assertEquals(evaluation.wave2Additions(), 2,
+                "a/d and a/e got their verdicts against an UNKNOWN baseline");
+        Assert.assertEquals(evaluation.falseLibraryFromWave2(), 1,
+                "a/e is one of the two additions and a false one");
+        Assert.assertEquals(evaluation.libraryRecallExcludingWave2(), 1,
+                "a/d was unknown in the baseline, so only a/a stays in the count");
+        Assert.assertEquals(evaluation.libraryRecallCurrent(), 2);
+        Assert.assertEquals(evaluation.wave2RecallBuckets(), Map.of("0.70-0.81", 2L));
+    }
+
+    private static Path text(String text) throws IOException {
+        Path file = Files.createTempDirectory("eval-report").resolve("report.tsv");
+        Files.writeString(file, text, StandardCharsets.UTF_8);
+        return file;
+    }
+}
