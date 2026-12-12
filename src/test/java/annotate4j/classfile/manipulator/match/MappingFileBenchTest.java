@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  *
  * @author Eugene Savin
  */
-@Test(groups = "focused")
+@Test(groups = "bench")
 public class MappingFileBenchTest {
 
     /** The dataset of the manifest of 2026-12-12: 4643 mapped classes. */

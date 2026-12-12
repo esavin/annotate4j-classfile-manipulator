@@ -2,8 +2,12 @@
 
 *Area: the `r8-fixtures`/`dex2jar` test profiles and the bench dataset. Plan:
 `classfile-known-class-match-plan.md` (a sibling of the repository); stage 1 task 1.1
-builds the fixtures described here. The mapping reader, the truth model and the evaluation
-are the next tasks of the stage; this document grows with them.*
+builds the fixtures described here, the later tasks of the stage build the mapping
+reader, the truth model and the evaluation, and this document grows with them. The bench
+shares the test infrastructure with the rest of the repository: the corpus conventions
+live in [Test Corpus](./02-test-corpus.md), and the spaces the match later reads and the
+renamer it later applies are the ones of [Class Space and Jar
+Writer](./03-class-space-and-jar-writer.md) and [Renaming](./06-renaming.md).*
 
 ## Overview
 

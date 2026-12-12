@@ -18,7 +18,7 @@ import java.util.Set;
  *
  * @author Eugene Savin
  */
-@Test(groups = "focused")
+@Test(groups = "bench")
 public class MatchTruthBenchTest {
 
     /** The input classes of the dataset: the dex-to-jar classes of the release build. */

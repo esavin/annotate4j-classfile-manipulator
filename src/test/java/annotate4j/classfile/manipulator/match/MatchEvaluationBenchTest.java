@@ -15,7 +15,7 @@ import java.nio.file.Path;
  *
  * @author Eugene Savin
  */
-@Test(groups = "focused")
+@Test(groups = "bench")
 public class MatchEvaluationBenchTest {
 
     private static void requireDataset() {
