@@ -404,4 +404,56 @@ resolver gives nothing: the empty map is the state of every pass before the firs
 bound, and a class outside the input holds no relational tokens at all. The weights
 `ln(N/df)` and the passes that consume the tokens — stage 3.
 
+## The fixture survival shares (task 2.4)
+
+`FingerprintSurvivalTest`
+(`src/test/java-r8/annotate4j/classfile/manipulator/match/FingerprintSurvivalTest.java`,
+the `r8-fixtures` group) measures the control shares of the plan section 3.3 on the
+fixture of stage 1, no bench dataset needed. The protocol of the stage file, in the
+test's own words: the sources are compiled without R8 for the source side, obfuscated by
+the pinned R8 for the output side (`R8Fixtures.obfuscate`); the pairs come out of the
+class lines of the mapping (`MappingFile.parse`, one original per class line — the kept
+and the pure classes; the classes the optimization removed have no pair and leave the
+denominators); both sides are fingerprinted; the weight of a token is its multiplicity
+bounded by three; for every type `S`, `N`, `C`, `F` and `V` the test counts «сохранилось»
+(the share of the source weight the output still holds) and «объяснено» (the share of
+the output weight the source explains) and averages over the pairs where the type
+stands, the full and the zero shares as counters of their own.
+
+The measured table of the first run (2026-12-13, R8 9.6.0-alpha09, 11 pairs on the
+renaming profile, 6 on the optimized one), published by the test on stdout and pinned
+afterwards with the ±5 percentage point tolerance of the stage file:
+
+| type | (a) `RENAME_ONLY` survived | (a) explained | (v) `OPTIMIZE` survived | (v) explained |
+|---|---|---|---|---|
+| `S` | 1.000 | 1.000 | 0.533 | 0.410 |
+| `N` | 1.000 | 1.000 | 0.250 | 0.250 |
+| `C` | 1.000 | 1.000 | 0.875 | 0.917 |
+| `F` | 0.896 | 0.938 | 0.485 | 0.474 |
+| `V` | 1.000 | 1.000 | 0.000 | 0.000 |
+
+Three facts the measurement recorded, none of them assigned in advance:
+
+- **The renaming profile holds everything but the string-concatenation idioms.** R8
+  canonicalizes `new StringBuilder()` plus `append(String)` into
+  `new StringBuilder(String)` even under `-dontoptimize`, which moves the weight
+  between `F` tokens (`StringBuilder.<init>:()V` out, `<init>:(Ljava/lang/String;)V`
+  in) and keeps `F` at 0.896/0.938 while `S`, `N`, `C` and `V` hold their whole weight.
+  The direction of the plan section 3.3 — «объяснено» ≥ «сохранилось» for every type —
+  holds on this profile, per pair the output totals never exceed the source ones.
+- **The optimized profile loses every share, and inverts the direction.** The inlining
+  moves the code of the removed classes (`Greeters`, `Strings`) into the surviving
+  ones, so a surviving pair holds output strings its own source never had — for `S`
+  and `F` «объяснено» falls below «сохранилось» — and the removed pairs take their
+  weight out of the averages entirely (`V` is 0 on both sides: the fields of the
+  surviving `Circle` and `Rect` are folded into constants and removed). The test pins
+  the lower shares for every type, never a threshold.
+- **The fixture is small and the profile (a) is the control one.** Eleven classes, two
+  keep rules, no dex converter: the shares say what the *fixture* tolerates, not what
+  the bench dataset of 3.3 measures — the bench numbers (the kept/merged/synthesized
+  distribution, the real library code, the dex2jar round trip) live in the plan
+  section 3.3, and this table is the fixture-side sanity line under the same protocol.
+  The test reprints the table on every run, so a fixture or R8 change that moves the
+  shares beyond the pins fails loudly instead of silently.
+
 *Last updated: 2026-12-13*

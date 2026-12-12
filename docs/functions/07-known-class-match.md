@@ -120,6 +120,14 @@ the set: no method overrides them, and the `D` token keeps them by its own rule.
 `--platform` the set is empty, and every `D` token but the initializers carries the
 shape alone.
 
+The weight of a token at the fingerprint level is its multiplicity in the multiset,
+bounded by three: a constant repeated twenty times weighs no more than one repeated
+three times, and `Fingerprint.count(token)` gives the uncapped count. This is the weight
+the matcher of stage 3 sums into the `ln(N/df)` scores of the plan section 4.3; the
+same weight bounds the control shares the survival test measures on the fixture —
+«сохранилось» and «объяснено» for `S`, `N`, `C`, `F` and `V` — whose protocol and
+measured table live in [the bench design](../design/07-known-class-match.md).
+
 ## The relational indexes and the anchor resolver (stage 2)
 
 `MatchIndexes`
