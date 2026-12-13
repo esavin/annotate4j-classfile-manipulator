@@ -1,0 +1,201 @@
+package annotate4j.classfile.manipulator.match;
+
+import org.testng.Assert;
+import org.testng.annotations.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * The report of the match (stage 3, task 3.3): the eight TSV columns of the plan
+ * section 4.6 filled from the {@link MatchResult} — the verdict, the kind, the names
+ * with the alternatives where no name is awarded, the stats cell that carries the code
+ * of the rules that stop before a winner — the truth columns that stay empty without a
+ * truth and fill from it, a {@link MatchProblem} with the rule and the class for every
+ * fired code, and the counters of the summary.
+ *
+ * @author Eugene Savin
+ */
+@Test(groups = "focused")
+public class MatchReportTest {
+
+    public void theRowOfAFullDecisionCarriesTheColumns() {
+        MatchResult.ClassMatch match = match("a/x", MatchResult.Verdict.LIBRARY,
+                List.of("lib/X"), List.of("lib/X"), "", 0, false, 1.0, 0.5, 2, 7.0);
+        MatchReport report = new MatchReport(result(Map.of("a/x", match), Map.of()), null);
+        Assert.assertEquals(report.row(match),
+                "a/x\tLIBRARY\tfull\tlib/X\t\t\t1,00/0,50/2/1\t",
+                "the columns of the framework, the truth cells empty without a truth");
+    }
+
+    public void anAnchorCarriesItsNameAndNoNumbers() {
+        MatchResult.ClassMatch anchor = match("kept/Name", MatchResult.Verdict.LIBRARY,
+                List.of("kept/Name"), List.of(), "", 0, true, 0.0, 0.0, 0, 0.0);
+        MatchReport report = new MatchReport(result(Map.of("kept/Name", anchor), Map.of("kept/Name", "kept/Name")), null);
+        Assert.assertEquals(report.row(anchor),
+                "kept/Name\tLIBRARY\tfull\tkept/Name\t\t\t\t",
+                "the verdict came from the name, not from the evidence");
+    }
+
+    public void theNamesCellHoldsTheAlternativesWhenNoNameIsAwarded() {
+        MatchResult.ClassMatch twin = match("a/t2", MatchResult.Verdict.LIBRARY,
+                List.of(), List.of("a/p/T", "a/q/T"), MatchProblem.NAME_AMBIGUOUS, 1, false,
+                1.0, 1.0, 2, 9.0);
+        MatchReport report = new MatchReport(result(Map.of("a/t2", twin), Map.of()), null);
+        Assert.assertEquals(report.row(twin),
+                "a/t2\tLIBRARY\tverdict\ta/p/T|a/q/T\t\t\tM-NAME-AMBIGUOUS 1,00/1,00/2/2\t",
+                "the list of alternatives stays in the report (the decision D7)");
+    }
+
+    public void theCodesWithoutAWinnerStandAloneInTheStatsCell() {
+        for (String code : List.of(MatchProblem.WEAK_EVIDENCE, MatchProblem.NO_CANDIDATE,
+                MatchProblem.STRUCTURE)) {
+            MatchResult.ClassMatch match = match("a/o", MatchResult.Verdict.UNKNOWN,
+                    List.of(), List.of(), code, 0, false, 0.0, 0.0, 0, 6.5);
+            MatchReport report = new MatchReport(result(Map.of("a/o", match), Map.of()), null);
+            Assert.assertEquals(report.row(match),
+                    "a/o\tUNKNOWN\tverdict\t\t\t\t" + code + "\t",
+                    code + " scored no winner, so the cell holds the code alone");
+        }
+    }
+
+    public void theTruthColumnsFillFromTheTruth() throws Exception {
+        Path mappingFile = Files.createTempDirectory("match-report").resolve("mapping.txt");
+        Files.writeString(mappingFile, "app.one.One -> a.x:\n", StandardCharsets.UTF_8);
+        MatchTruth truth = MatchTruth.builder()
+                .mapping(MappingFile.parse(mappingFile))
+                .appClasses(List.of("app/one/One"))
+                .build();
+        MatchResult.ClassMatch hit = match("a/x", MatchResult.Verdict.APP,
+                List.of("app/one/One"), List.of("app/one/One"), "", 0, false, 1.0, 1.0, 2, 7.0);
+        MatchResult.ClassMatch miss = match("a/out", MatchResult.Verdict.UNKNOWN,
+                List.of(), List.of(), MatchProblem.NO_CANDIDATE, 0, false, 0.0, 0.0, 0, 7.0);
+        MatchReport report = new MatchReport(result(Map.of("a/x", hit, "a/out", miss), Map.of()), truth);
+        Assert.assertEquals(report.row(hit),
+                "a/x\tAPP\tfull\tapp/one/One\t2\tAPP\t1,00/1,00/2/1\t[app/one/One]",
+                "the category of the mapping, the verdict of the truth, the contributors");
+        Assert.assertEquals(report.row(miss),
+                "a/out\tUNKNOWN\tverdict\t\t\t\tM-NO-CANDIDATE\t",
+                "the truth says nothing credible about the class: its cells stay empty");
+    }
+
+    public void everyCodeGivesAProblemWithTheRuleAndTheLocation() {
+        MatchOptions options = MatchOptions.DEFAULTS;
+        List<MatchResult.ClassMatch> matches = List.of(
+                match("a/w", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                        MatchProblem.WEAK_EVIDENCE, 0, false, 0, 0, 0, 3.0),
+                match("a/n", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                        MatchProblem.NO_CANDIDATE, 0, false, 0, 0, 0, 6.5),
+                match("a/s", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                        MatchProblem.STRUCTURE, 0, false, 0, 0, 0, 6.5),
+                match("a/r", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                        MatchProblem.RECALL, 0, false, 0.5, 1.0, 1, 6.5),
+                match("a/p", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                        MatchProblem.PRECISION, 0, false, 0.9, 0.03, 2, 6.5),
+                match("a/q", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                        MatchProblem.RARE, 0, false, 0.9, 1.0, 1, 6.5),
+                match("a/g", MatchResult.Verdict.UNKNOWN, List.of(), List.of("a/one", "a/two"),
+                        MatchProblem.AMBIGUOUS, 0, false, 0.9, 1.0, 2, 6.5),
+                match("a/k", MatchResult.Verdict.UNKNOWN, List.of(), List.of("app/k", "lib/k"),
+                        MatchProblem.TWO_KINDS, 0, false, 0.9, 1.0, 2, 6.5),
+                match("a/m", MatchResult.Verdict.LIBRARY, List.of(), List.of("lib/pa/D", "lib/pb/D"),
+                        MatchProblem.NAME_AMBIGUOUS, 0, false, 1.0, 1.0, 2, 6.5),
+                match("a/t", MatchResult.Verdict.LIBRARY, List.of(), List.of("lib/w"),
+                        MatchProblem.TAKEN, 0, false, 1.0, 1.0, 2, 6.5));
+        for (MatchResult.ClassMatch match : matches) {
+            List<MatchProblem> problems = new MatchReport(result(Map.of(match.obf(), match), Map.of()),
+                    null).problems(match);
+            Assert.assertEquals(problems.size(), 1, match.obf());
+            MatchProblem problem = problems.get(0);
+            Assert.assertEquals(problem.code(), match.problem(), match.obf());
+            Assert.assertEquals(problem.location(), match.obf(),
+                    "the location of a class-level problem is the class of the input");
+            Assert.assertFalse(problem.message().isBlank(), match.obf());
+            boolean contested = problem.code().equals(MatchProblem.STRUCTURE)
+                    || problem.code().equals(MatchProblem.PRECISION)
+                    || problem.code().equals(MatchProblem.AMBIGUOUS)
+                    || problem.code().equals(MatchProblem.TWO_KINDS);
+            Assert.assertEquals(problem.isWarning(), contested,
+                    "the contested outcomes warn, the plain ones inform: " + problem);
+            Assert.assertTrue(problem.toString().startsWith(problem.code() + " " + problem.location()),
+                    "the record reads like the problems of the renaming: " + problem);
+        }
+        // a twin carries the twin group in its message, a verdict without a name the band
+        MatchResult.ClassMatch twin = match("a/tw", MatchResult.Verdict.LIBRARY, List.of(),
+                List.of("a/p/T", "a/q/T"), MatchProblem.NAME_AMBIGUOUS, 1, false, 1.0, 1.0, 2, 6.5);
+        MatchProblem problem = new MatchReport(result(Map.of("a/tw", twin), Map.of()), null)
+                .problems(twin).get(0);
+        Assert.assertTrue(problem.message().contains("twin"), problem.message());
+        MatchResult.ClassMatch band = match("a/bd", MatchResult.Verdict.LIBRARY, List.of(),
+                List.of("lib/pa/D", "lib/pb/D"), MatchProblem.NAME_AMBIGUOUS, 0, false, 1.0, 1.0, 2, 6.5);
+        MatchProblem bandProblem = new MatchReport(result(Map.of("a/bd", band), Map.of()), null)
+                .problems(band).get(0);
+        Assert.assertTrue(bandProblem.message().contains("2"), bandProblem.message());
+    }
+
+    public void theSummaryCountsTheVerdictsAndTheReasons() {
+        Map<String, MatchResult.ClassMatch> classes = new TreeMap<>();
+        classes.put("a/full", match("a/full", MatchResult.Verdict.LIBRARY, List.of("lib/X"),
+                List.of("lib/X"), "", 0, false, 1.0, 1.0, 2, 7.0));
+        classes.put("a/app", match("a/app", MatchResult.Verdict.APP, List.of("app/Y"),
+                List.of("app/Y"), "", 0, false, 1.0, 1.0, 2, 7.0));
+        classes.put("a/weak", match("a/weak", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                MatchProblem.WEAK_EVIDENCE, 0, false, 0, 0, 0, 3.0));
+        classes.put("a/weak2", match("a/weak2", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                MatchProblem.WEAK_EVIDENCE, 0, false, 0, 0, 0, 3.0));
+        classes.put("a/rare", match("a/rare", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                MatchProblem.RARE, 0, false, 0.9, 1.0, 1, 6.5));
+        MatchReport report = new MatchReport(result(classes, Map.of("kept/N", "kept/N")), null);
+        Assert.assertEquals(report.verdictsLine(), "verdicts: LIBRARY 1, APP 1, UNKNOWN 3");
+        Assert.assertEquals(report.problemsLine(),
+                "problems: M-WEAK-EVIDENCE 2, M-RARE 1",
+                "the counts descend, the codes break the ties");
+        Assert.assertEquals(report.anchorsLine(), "anchors: 1");
+        Assert.assertEquals(report.twinsLine(), "twins: 0 classes in 0 groups");
+        Assert.assertEquals(report.rulesLine(), "rules: " + MatchOptions.DEFAULTS.serialize());
+        Assert.assertEquals(MatchReport.resultLine(0), "RESULT: OK");
+        Assert.assertEquals(MatchReport.resultLine(2), "RESULT: FAILURES=2");
+        MatchResult.ClassMatch twin = match("a/t1", MatchResult.Verdict.LIBRARY, List.of(),
+                List.of("a/p/T", "a/q/T"), MatchProblem.NAME_AMBIGUOUS, 1, false, 1.0, 1.0, 2, 9.0);
+        MatchResult.ClassMatch twin2 = match("a/t2", MatchResult.Verdict.LIBRARY, List.of(),
+                List.of("a/p/T", "a/q/T"), MatchProblem.NAME_AMBIGUOUS, 1, false, 1.0, 1.0, 2, 9.0);
+        MatchReport twins = new MatchReport(result(new TreeMap<>(Map.of("a/t1", twin, "a/t2", twin2)),
+                Map.of()), null);
+        Assert.assertEquals(twins.twinsLine(), "twins: 2 classes in 1 group");
+    }
+
+    public void theTsvIsTheHeaderAndTheSortedRows() {
+        Map<String, MatchResult.ClassMatch> classes = new TreeMap<>();
+        classes.put("b/second", match("b/second", MatchResult.Verdict.LIBRARY, List.of("lib/B"),
+                List.of("lib/B"), "", 0, false, 1.0, 1.0, 2, 7.0));
+        classes.put("a/first", match("a/first", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                MatchProblem.NO_CANDIDATE, 0, false, 0, 0, 0, 6.5));
+        String tsv = new MatchReport(result(classes, Map.of()), null).tsv();
+        Assert.assertEquals(tsv, MatchReport.HEADER + "\n"
+                        + "a/first\tUNKNOWN\tverdict\t\t\t\tM-NO-CANDIDATE\t\n"
+                        + "b/second\tLIBRARY\tfull\tlib/B\t\t\t1,00/1,00/2/1\t\n",
+                "the header, one row per class in the sorted order of the names, one newline at the end");
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /** One class of the input with the decision the test spells. */
+    private static MatchResult.ClassMatch match(String obf, MatchResult.Verdict verdict,
+                                                List<String> names, List<String> alternatives,
+                                                String problem, int twinGroup, boolean anchor,
+                                                double recall, double precision, int rareMatched,
+                                                double evidenceWeight) {
+        return new MatchResult.ClassMatch(obf, verdict, names, alternatives, problem, twinGroup,
+                anchor, recall, precision, rareMatched, evidenceWeight);
+    }
+
+    /** A result over the given classes. */
+    private static MatchResult result(Map<String, MatchResult.ClassMatch> classes,
+                                      Map<String, String> anchors) {
+        return new MatchResult(new TreeMap<>(classes), new TreeMap<>(anchors), MatchOptions.DEFAULTS);
+    }
+}

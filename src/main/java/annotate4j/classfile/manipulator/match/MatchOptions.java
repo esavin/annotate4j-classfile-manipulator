@@ -185,6 +185,80 @@ public final class MatchOptions {
     }
 
     /**
+     * The safe defaults with the {@code --rule} overrides of the run applied: the string
+     * spells {@code key=value} pairs joined by {@code ;}, the keys are the parameters of
+     * this class. An unknown key, a missing {@code =} or a value that does not parse is a
+     * wrong command line — the caller turns the exception into the preflight exit 2. A
+     * blank string gives the defaults.
+     *
+     * @param overrides the overrides, {@code minR=0.05;minRare=1} for example
+     * @return the defaults with every named parameter changed
+     * @throws IllegalArgumentException when a key or a value is wrong
+     */
+    public static MatchOptions parse(String overrides) {
+        MatchOptions out = DEFAULTS;
+        if (overrides == null || overrides.isBlank()) {
+            return out;
+        }
+        for (String piece : overrides.split(";")) {
+            if (piece.isBlank()) {
+                continue;
+            }
+            int eq = piece.indexOf('=');
+            if (eq <= 0) {
+                throw new IllegalArgumentException("the rule override \"" + piece
+                        + "\" is not key=value");
+            }
+            String key = piece.substring(0, eq).trim();
+            String value = piece.substring(eq + 1).trim();
+            out = switch (key) {
+                case "minEvidence" -> out.withMinEvidence(intValue(key, value));
+                case "minR" -> out.withMinR(doubleValue(key, value));
+                case "minP" -> out.withMinP(doubleValue(key, value));
+                case "minRare" -> out.withMinRare(intValue(key, value));
+                case "gap" -> out.withGap(doubleValue(key, value));
+                case "beta" -> out.withBeta(doubleValue(key, value));
+                case "altR" -> out.withAltR(doubleValue(key, value));
+                case "maxAlt" -> out.withMaxAlt(intValue(key, value));
+                case "usePreservedNames" -> out.withUsePreservedNames(booleanValue(key, value));
+                case "passes" -> out.withPasses(intValue(key, value));
+                default -> throw new IllegalArgumentException("the rule key \"" + key
+                        + "\" names no parameter of MatchOptions");
+            };
+        }
+        return out;
+    }
+
+    /** An int value of a rule override, the wrong shape a command-line error. */
+    private static int intValue(String key, String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("the rule value \"" + value + "\" of " + key
+                    + " is not an integer", e);
+        }
+    }
+
+    /** A double value of a rule override, the wrong shape a command-line error. */
+    private static double doubleValue(String key, String value) {
+        try {
+            return Double.parseDouble(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("the rule value \"" + value + "\" of " + key
+                    + " is not a number", e);
+        }
+    }
+
+    /** A boolean value of a rule override, the wrong shape a command-line error. */
+    private static boolean booleanValue(String key, String value) {
+        if (value.equalsIgnoreCase("true") || value.equalsIgnoreCase("false")) {
+            return Boolean.parseBoolean(value);
+        }
+        throw new IllegalArgumentException("the rule value \"" + value + "\" of " + key
+                + " is not true or false");
+    }
+
+    /**
      * The line the summary of the report prints: every parameter in the order of the
      * appendix B table, {@code key=value} pairs joined by {@code ;}, a decimal point
      * with two fixed decimals, so the same options always serialize to the same text.

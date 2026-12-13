@@ -13,8 +13,10 @@ Stage 1 ships the plumbing: the command line, the report TSV, the summary with i
 `RESULT:` line, the exit codes and the evaluation mode. Stage 2 adds the foundation the
 matcher of stage 3 compares on: the fingerprint of one class — the structural facts and
 the local tokens `S`, `N`, `C`, `F`, `D`, `V` (see below) — and the platform names with
-the composite provider of external declarations over the platform jar. Until the matcher
-arrives, every class of the input is `UNKNOWN` with the problem code `M-NOT-BUILT`.
+the composite provider of external declarations over the platform jar. Stage 3 completes
+the handler: the base of `KnownIndex`, the matcher with its pass 0 anchors and its
+pass 1, and the report — the default mode really matches, and every `UNKNOWN` carries
+the code of the rule that fired where the skeleton once wrote `M-NOT-BUILT`.
 
 ## Command line
 
@@ -42,7 +44,11 @@ java -cp <classes> annotate4j.classfile.manipulator.handler.KnownMatch \
   nothing; this is how the prototype reports of the bench are scored.
 - `--vendored-prefix <prefix>` — the vendored prefixes of the dataset manifest, slash
   form, repeatable.
-- `--rule <string>` — the rule overrides of the run, serialized into the summary.
+- `--rule <string>` — the overrides of the thresholds, `key=value` pairs joined by `;`
+  (`minR=0.05;minRare=1`). The keys are the parameters of `MatchOptions` below; an
+  unknown key, a missing `=` or a value that does not parse is a wrong command line —
+  exit 2, nothing ran. The overrides compose over the safe defaults, and the summary
+  spells the effective options in its `rules:` line.
 - `--report <path>` — the report TSV, `match-report.tsv` by default.
 - the operands — the obfuscated input jars of the run.
 
@@ -56,23 +62,48 @@ java -cp <classes> annotate4j.classfile.manipulator.handler.KnownMatch \
 The summary on stdout ends with `RESULT: OK` or `RESULT: FAILURES=<n>`, where n is the
 number of failed gates and failures; every failure is listed with its numbers above.
 
-## The report
+## The report (stage 3)
 
 The report TSV holds one row per class of the input, with the columns of the plan
 section 4.6:
 
-| column | stage 1 |
+| column | what |
 |---|---|
-| `obf` | the obfuscated name of the class |
-| `verdict` | `UNKNOWN` (the matcher of stage 3 fills `LIBRARY`/`APP`/`MIXED`) |
-| `kind` | `verdict` for a verdict row, `full` for a named one |
-| `names` | the predicted originals, pipeline-separated |
-| `category` | the mapping category the truth gives |
-| `truth_verdict` | the verdict the truth names |
-| `stats` | the recall/precision/rare/alternatives of the match |
-| `truth` | the contributors the truth names |
+| `obf` | the binary name of the class of the input |
+| `verdict` | `LIBRARY`, `APP` or `UNKNOWN` |
+| `kind` | `full` when the verdict carries awarded names, `verdict` otherwise — the evaluator counts the primary names over the `full` rows only |
+| `names` | the awarded names, the primary first; when no name is awarded — the alternatives of the band, so the list stays in the report for the twins and for the lost uniqueness too; pipeline-separated |
+| `category` | the truth category of the plan (1 kept, 2 renamed, 3 merged, 4 synthesized) |
+| `truth_verdict` | the provenance kind of the truth: `LIBRARY`, `APP` or `VENDORED` |
+| `stats` | the numbers in the shape `R/P/rare/alts` with a decimal comma; an anchor carries none; the rules that stop before a winner spell the code alone, the rules after a winner keep both, the code and the numbers (`M-RECALL 0,50/1,00/1/0`) |
+| `truth` | the contributors the truth names, sorted, in brackets |
 
-Two runs of one command line write byte-identical reports: the match is deterministic.
+The three truth columns (`category`, `truth_verdict`, `truth`) fill only when the run
+was given `--mapping`; an ordinary run leaves them empty, and a class the truth says
+nothing credible about keeps them empty even with a mapping given. Two runs of one
+command line write byte-identical reports: the match is deterministic.
+
+## The summary (stage 3)
+
+Under its `known-class match` header the summary lists one `input <path>: N classes`
+line per input, the base line — `known: <classes> classes, <variants> variants of the
+base (<library> library sources, <app> application sources)`, with a
+`base diagnostics: n` line when the base read met anything worth naming — the
+`platform:` line with `--platform`, the effective options in the `rules:` line, and the
+counters of the run: `verdicts: LIBRARY n, APP m, UNKNOWN k`, `problems:` with the
+counts of the reason codes (the counts descending, the codes breaking the ties;
+`problems: none` when every class took a verdict), `anchors:` and `twins:`, then the
+`report:` path. With `--expect-mapping` the metrics of the evaluation follow, and the
+summary ends with `RESULT: OK` or `RESULT: FAILURES=<n>`.
+
+Every fired rule gives one `MatchProblem`
+(`src/main/java/annotate4j/classfile/manipulator/match/MatchProblem.java`) — the code,
+the level, the numbers of the decision in the message and the class of the input as the
+location, in the same record shape as the problems of the renaming. There is no error
+level: the matching never refuses to work, it explains why a class stays unknown. The
+contested outcomes warn (`M-STRUCTURE`, `M-PRECISION`, `M-AMBIGUOUS`, `M-TWO-KINDS`),
+the plain reasons inform — a base that does not hold the class and a threshold that
+held it back are what the profile is for.
 
 ## The fingerprint of one class (stage 2)
 
@@ -248,8 +279,10 @@ anchors and the options of the run.
 The thresholds of the decision rules are the immutable `MatchOptions`
 (`src/main/java/annotate4j/classfile/manipulator/match/MatchOptions.java`) with the
 safe defaults of the plan (the decision D14, appendix B). Every `with...` method
-returns a copy with one parameter changed — the object never mutates, so `--rule`
-overrides (the task 3.3) compose without side effects:
+returns a copy with one parameter changed — the object never mutates, so the `--rule`
+overrides compose without side effects; `MatchOptions.parse(String)` reads the
+`key=value;...` string of the command line over the defaults and rejects an unknown key
+or a wrong value as a preflight error:
 
 | parameter | default | what it does |
 |---|---|---|
@@ -299,6 +332,10 @@ name: LIBRARY or APP.
 The numbers of the decision travel in the `stats` cell of the report in the shape
 `R/P/rare/alts` with a decimal comma and two decimals, for example
 `1,00/1,00/2/1` — the shape the evaluation of the stage 1 reads. An anchor carries no
-numbers: its verdict came from the preserved name, and its stats cell stays empty.
+numbers: its verdict came from the preserved name, and its stats cell stays empty. The
+rules that stop before a winner (`M-WEAK-EVIDENCE`, `M-NO-CANDIDATE`, `M-STRUCTURE`)
+have no numbers to carry, so their cell spells the code alone; a rule that fired after
+a winner keeps both, the code and the numbers, so a row carries its reason and its
+numbers at once.
 
 *Last updated: 2026-12-13*

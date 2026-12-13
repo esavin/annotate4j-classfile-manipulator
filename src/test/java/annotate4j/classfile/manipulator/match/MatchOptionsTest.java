@@ -60,4 +60,19 @@ public class MatchOptionsTest {
         Assert.assertEquals(new MatchOptions().serialize(), new MatchOptions().serialize(),
                 "two runs of the same options serialize to the same bytes");
     }
+
+    public void theRuleOverridesParseIntoCopiesAndRejectTheUnknown() {
+        Assert.assertSame(MatchOptions.parse(""), MatchOptions.DEFAULTS, "a blank rule gives the defaults");
+        Assert.assertEquals(MatchOptions.parse("minR=0.05;minRare=1"),
+                MatchOptions.DEFAULTS.withMinR(0.05).withMinRare(1), "two overrides compose");
+        Assert.assertEquals(MatchOptions.parse("usePreservedNames=false;passes=2;minEvidence=3"),
+                MatchOptions.DEFAULTS.withUsePreservedNames(false).withPasses(2).withMinEvidence(3));
+        Assert.assertEquals(MatchOptions.parse("minR=0.50"), MatchOptions.DEFAULTS.withMinR(0.50),
+                "the defaults stand under every override not named");
+        Assert.assertThrows(IllegalArgumentException.class, () -> MatchOptions.parse("nope=1"));
+        Assert.assertThrows(IllegalArgumentException.class, () -> MatchOptions.parse("minR"));
+        Assert.assertThrows(IllegalArgumentException.class, () -> MatchOptions.parse("minR=x"));
+        Assert.assertThrows(IllegalArgumentException.class, () -> MatchOptions.parse("minRare=1.5"));
+        Assert.assertThrows(IllegalArgumentException.class, () -> MatchOptions.parse("usePreservedNames=maybe"));
+    }
 }

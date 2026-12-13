@@ -674,7 +674,93 @@ and a third, distinguishable class claiming their name loses it.
 The anchors of the pass 0 become the map of the `AnchorResolver`; the anchored `F`,
 `B`, `BC` and `SUB` tokens, the passes 2..K with the stop condition, the full verdicts
 as the anchors of the next pass, `ContributorRules`, `MIXED` and `LIKELY_LIBRARY`, and
-the codes `M-PARTIAL`/`M-WEAK-METHOD`/`M-PRIMARY-UNKNOWN` belong to the stage 4 and to
-the report of the task 3.3. The `passes` parameter of `MatchOptions` stays 1 here.
+the codes `M-PARTIAL`/`M-WEAK-METHOD`/`M-PRIMARY-UNKNOWN` belong to the stage 4. The
+`passes` parameter of `MatchOptions` stays 1 here.
+
+## The report and the problems (task 3.3)
+
+`MatchReport` (`src/main/java/annotate4j/classfile/manipulator/match/MatchReport.java`)
+turns the `MatchResult` of the matcher into the two forms of output the plan section
+4.6 names, and `MatchProblem`
+(`src/main/java/annotate4j/classfile/manipulator/match/MatchProblem.java`) carries the
+reason of every fired rule. The skeleton code `M-NOT-BUILT` of the stage 1 is gone: a
+class of the input is unknown because a rule of the plan says so, and the rule is named.
+
+### The columns of the TSV
+
+The eight columns are the ones the evaluation of the stage 1 reads, and their contents
+follow the plan of 4.6 with three readings the implementation fixes:
+
+- **`kind`** is `full` exactly when the verdict carries awarded names — the evaluator
+  counts the primary names over the `full` rows only — and `verdict` otherwise, the
+  skeleton's own usage;
+- **`names`** holds the awarded names, and, when no name is awarded, the alternatives
+  of the band: the plan says the list of alternatives stays in the report even for the
+  twins of the decision D7 and for the names the uniqueness took away, and the TSV has
+  no second column for it. The evaluator reads the cell for its source-set metrics the
+  same way, so a prediction of alternatives behaves like a prediction of names;
+- **`stats`** holds the numbers in the `R/P/rare/alts` shape — except where there are
+  none. The rules that stop before a winner (`M-WEAK-EVIDENCE`, `M-NO-CANDIDATE`,
+  `M-STRUCTURE`) score nothing: their cell spells the code alone. A rule that fired
+  after a winner keeps both, the code and the numbers
+  (`M-RECALL 0,50/1,00/1/0`): the census of the blockers reads the reason of every
+  class and its numbers from one row, and the evaluator of the stage 1 parses the cell
+  it knows how to parse — the `full` rows carry numbers only, as before. An anchor
+  keeps its empty cell.
+
+The rows go out in the sorted order of the names, one newline at the end — two runs of
+one command line write byte-identical reports, which the fixtures pin and the bench
+run confirms.
+
+### The truth columns
+
+`category`, `truth_verdict` and `truth` fill only when the run was given a mapping:
+without one they stay empty, an ordinary run reports the match and not the truth. The
+category is the 1–4 of the plan derived from the same facts `MappingFile.category`
+reads — synthesized 4, several class lines 3, one class line equal to the class itself
+1, otherwise 2 — over the truth, so a class the truth says nothing credible about
+keeps the cells empty even with a mapping given. `truth_verdict` is the provenance
+kind the truth names (`LIBRARY`/`APP`/`VENDORED`), `truth` the contributors — the
+class-line originals together with the owners of the member lines — sorted, in
+brackets.
+
+### The problems, without an error
+
+Every fired rule gives one `MatchProblem(code, severity, message, location)` by the
+model of `rename.RenameProblem`, with two levels and no `ERROR`: the matching never
+refuses to work, it explains why a class is unknown or keeps no name. The plain
+reasons — the base does not hold the class (`M-NO-CANDIDATE`), the evidence is too
+light, a threshold held the winner back (`M-RECALL`, `M-RARE`), the name is not given
+out (`M-NAME-AMBIGUOUS`, `M-TAKEN`) — inform; the contested outcomes warn (`M-STRUCTURE`
+—the best explanation argues about the shape — `M-PRECISION`, the winner shows almost
+nothing of its own, `M-AMBIGUOUS`, two candidates nearly tie, `M-TWO-KINDS`, the band
+argues about the kind). The messages spell the numbers of the decision against the
+thresholds of the run; the location is the class of the input the problem is about —
+the binary name in the slash form, the same cell the TSV spells in `obf` — the
+deeper addresses of the validator format come with the method-level evidence of a
+later stage. The report hands the records out per class and over all classes, so the
+census of the blockers can join them with the truth by the name.
+
+### The handler, end to end
+
+`KnownMatch` assembles the run in one order: the `--rule` string parses first — an
+unknown key or a value that does not parse is a wrong command line, exit 2, nothing
+read; the platform names come from `--platform` and shape the one `Fingerprinter` both
+sides are read with; the base is built by `KnownIndex.Builder` from the `--known` and
+`--known-app` sources; the input is loaded through a `ClassSpace` per artifact — the
+base entry of every node, the module descriptors left out, one binary name per class,
+since a repeat inside an input is an error unlike in the base — and fingerprinted over
+the whole set of the names of the input; the `Matcher` runs; the truth is built only
+when a mapping was given; `MatchReport` writes the TSV and hands the summary its
+counters. The summary lists the inputs, the base with its diagnostics count when there
+are any, the platform, the effective options serialized in the `rules:` line, the
+verdict counters, the reason counters with the counts descending and the codes
+breaking the ties, the anchors and the twin groups, the report path — then, with
+`--expect-mapping`, the metrics of the evaluation against the same gates as before
+(false `LIBRARY` on application truth over 1%, any wrong-kind name — exit 1), and the
+`RESULT:` line. On the bench stand the whole run — the base of 17 536 variants, the
+input of 3 969 classes, the match and the evaluation — finishes in about a minute and
+a half, the build of the base taking most of it; the report of two runs over one
+command line is byte-identical.
 
 *Last updated: 2026-12-13*

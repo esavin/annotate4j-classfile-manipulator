@@ -1,9 +1,20 @@
 package annotate4j.classfile.manipulator.handler;
 
+import annotate4j.classfile.manipulator.match.Fingerprint;
+import annotate4j.classfile.manipulator.match.Fingerprinter;
+import annotate4j.classfile.manipulator.match.KnownIndex;
 import annotate4j.classfile.manipulator.match.MappingFile;
 import annotate4j.classfile.manipulator.match.MatchEvaluation;
+import annotate4j.classfile.manipulator.match.MatchOptions;
+import annotate4j.classfile.manipulator.match.MatchReport;
+import annotate4j.classfile.manipulator.match.MatchResult;
 import annotate4j.classfile.manipulator.match.MatchTruth;
+import annotate4j.classfile.manipulator.match.Matcher;
+import annotate4j.classfile.manipulator.match.PlatformNames;
+import annotate4j.classfile.manipulator.space.ClassFileEntry;
+import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.manipulator.space.ClassSpace;
+import annotate4j.classfile.structure.ClassFile;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -11,16 +22,23 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
- * The handler of the known-class match (stage 1, task 1.4): the command line, the report
- * and the summary of the plan section 4.6, over a matcher the stage 3 builds — the
- * skeleton marks every class of the input {@code UNKNOWN} with the code
- * {@code M-NOT-BUILT}, so the plumbing, the codes of the exit and the evaluation mode
- * {@code --evaluate} of the acceptance run exist before any candidate is ranked.
+ * The handler of the known-class match (stage 1, task 1.4; the real matching — stage 3,
+ * task 3.3): the command line, the report and the summary of the plan section 4.6. The
+ * default mode really matches: the base is built by {@code KnownIndex} from the
+ * {@code --known} and {@code --known-app} sources, the classes of the input are
+ * fingerprinted by the same {@code Fingerprinter} the base was read with, the
+ * {@code Matcher} runs its pass 0 anchors and its pass 1 over the local tokens, and
+ * {@code MatchReport} writes the TSV and hands the counters to the summary. The
+ * thresholds of the rules come from the safe defaults of the plan (D14) with the
+ * {@code --rule} overrides applied; an unknown key is a wrong command line.
  *
  * <p>The exit codes of the plan: 2 when the command line or the preflight is wrong and
  * nothing ran, 1 when the run failed or the acceptance gates of the evaluation failed,
@@ -39,16 +57,15 @@ public final class KnownMatch {
             + "                 [--rule <string>] [--report <path>] <input.jar>...\n"
             + "  --known <path>        the base of the libraries: a jar, a directory of jars or an .aar\n"
             + "  --known-app <path>    the base of the application: the same shapes\n"
-            + "  --platform <path>     the platform jar the members are resolved against (stage 2)\n"
+            + "  --platform <path>     the platform jar the members are resolved against\n"
             + "  --mapping <path>      the mapping of the run, for the truth and the evaluation\n"
             + "  --expect-mapping      evaluate the report of the run against --mapping\n"
             + "  --evaluate <report>   evaluate an existing report against --mapping, match nothing\n"
             + "  --vendored-prefix <p> the vendored prefixes of the dataset manifest, slash form\n"
-            + "  --rule <string>       the rule overrides of the run, serialized into the summary\n"
-            + "  --report <path>       the report TSV (default match-report.tsv)\n"
-            + "  the stage 1 skeleton has no matcher: every class of the input is UNKNOWN\n";
-
-    private static final String NOT_BUILT = "M-NOT-BUILT";
+            + "  --rule <string>       the overrides of MatchOptions, key=value pairs joined by ;\n"
+            + "                        (minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,\n"
+            + "                        usePreservedNames, passes); an unknown key is an error\n"
+            + "  --report <path>       the report TSV (default match-report.tsv)\n";
 
     /** The parsed command line of one run. */
     private static final class Options {
@@ -128,6 +145,7 @@ public final class KnownMatch {
         return runMatch(options, out);
     }
 
+    /** The default mode: the base, the input, the matcher and the report of the plan. */
     private int runMatch(Options options, PrintStream out) throws IOException {
         if (options.inputs.isEmpty()) {
             throw new IllegalArgumentException("no <input.jar> given");
@@ -135,45 +153,54 @@ public final class KnownMatch {
         if (options.expectMapping && options.mapping == null) {
             throw new IllegalArgumentException("--expect-mapping needs --mapping");
         }
-        List<String> inputClasses = new ArrayList<>();
-        int failures = 0;
+        // the preflight: the overrides are parsed before anything is read
+        MatchOptions rules = MatchOptions.parse(options.rule);
+        Fingerprinter fingerprinter = new Fingerprinter(options.platform == null
+                ? Set.of() : PlatformNames.of(options.platform));
         StringBuilder summary = new StringBuilder();
-        summary.append("known-class match (the stage 1 skeleton: no matcher yet)\n");
-        for (Path input : options.inputs) {
-            Set<String> classes;
-            try {
-                ClassSpace space = ClassSpace.load(input);
-                classes = new LinkedHashSet<>();
-                space.classes().forEach(node -> classes.add(node.name()));
-            } catch (Exception e) {
-                throw new IOException("the input " + input + " cannot be read: " + e.getMessage(), e);
+        summary.append("known-class match\n");
+        // the base: the typed sources of the plan, one read per artifact
+        KnownIndex.Builder builder = new KnownIndex.Builder().fingerprinter(fingerprinter);
+        options.known.forEach(builder::addLibrary);
+        options.knownApp.forEach(builder::addApplication);
+        KnownIndex base = builder.build();
+        // the input: the models first, then the fingerprints over the whole universe
+        Map<String, Fingerprint> input = new TreeMap<>();
+        for (Path path : options.inputs) {
+            Map<String, ClassFile> models = inputModels(path);
+            for (Map.Entry<String, ClassFile> model : models.entrySet()) {
+                input.put(model.getKey(), fingerprinter.fingerprint(model.getValue(), models.keySet()));
             }
-            inputClasses.addAll(classes);
-            summary.append("input ").append(input).append(": ").append(classes.size()).append(" classes\n");
+            summary.append("input ").append(path).append(": ").append(models.size())
+                    .append(" classes\n");
         }
-        summary.append("known: ").append(options.known.size()).append(" library sources, ")
-                .append(options.knownApp.size()).append(" application sources\n");
+        MatchResult result = new Matcher(base, rules).match(input);
+        MatchTruth truth = options.mapping == null ? null : truth(options);
+        MatchReport report = new MatchReport(result, truth);
+        Files.write(options.report, report.tsv().getBytes(StandardCharsets.UTF_8));
+        summary.append("known: ").append(base.classCount()).append(" classes, ")
+                .append(base.variantCount()).append(" variants of the base (")
+                .append(options.known.size()).append(" library sources, ")
+                .append(options.knownApp.size()).append(" application sources)\n");
+        if (!base.diagnostics().isEmpty()) {
+            summary.append("base diagnostics: ").append(base.diagnostics().size()).append('\n');
+        }
         if (options.platform != null) {
             summary.append("platform: ").append(options.platform).append('\n');
         }
-        summary.append("rules: ").append(options.rule.isBlank() ? "the defaults of stage 3" : options.rule)
-                .append('\n');
-        List<String> lines = new ArrayList<>();
-        lines.add("obf\tverdict\tkind\tnames\tcategory\ttruth_verdict\tstats\ttruth");
-        for (String obf : inputClasses) {
-            lines.add(obf + "\tUNKNOWN\tverdict\t\t\t\t" + NOT_BUILT + "\t");
-        }
-        Files.write(options.report, (String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8));
-        summary.append("verdicts: UNKNOWN ").append(inputClasses.size())
-                .append(" (").append(NOT_BUILT).append(")\n");
+        summary.append(report.rulesLine()).append('\n');
+        summary.append(report.verdictsLine()).append('\n');
+        summary.append(report.problemsLine()).append('\n');
+        summary.append(report.anchorsLine()).append('\n');
+        summary.append(report.twinsLine()).append('\n');
         summary.append("report: ").append(options.report.toAbsolutePath()).append('\n');
+        int failures = 0;
         if (options.expectMapping) {
-            MatchEvaluation evaluation = MatchEvaluation.evaluate(options.report,
-                    truth(options), null);
+            MatchEvaluation evaluation = MatchEvaluation.evaluate(options.report, truth, null);
             failures += gateFailures(evaluation);
             summary.append(evaluation.render("expect-mapping", options.report));
         }
-        summary.append(failures == 0 ? "RESULT: OK" : "RESULT: FAILURES=" + failures).append('\n');
+        summary.append(MatchReport.resultLine(failures)).append('\n');
         out.print(summary);
         return failures == 0 ? 0 : 1;
     }
@@ -189,7 +216,7 @@ public final class KnownMatch {
         int failures = gateFailures(evaluation);
         StringBuilder summary = new StringBuilder();
         summary.append(evaluation.render("evaluate", options.evaluate));
-        summary.append(failures == 0 ? "RESULT: OK" : "RESULT: FAILURES=" + failures).append('\n');
+        summary.append(MatchReport.resultLine(failures)).append('\n');
         out.print(summary);
         return failures == 0 ? 0 : 1;
     }
@@ -264,6 +291,32 @@ public final class KnownMatch {
                 }
                 out.add(name.substring(0, name.length() - ".class".length()));
             }
+        }
+        return out;
+    }
+
+    /**
+     * The models of one input artifact, keyed by the binary name the space gives: the
+     * base entry of every node, the module descriptors left out. The space keeps one
+     * name per class — a repeat inside an input is an error, unlike in the base.
+     */
+    private static Map<String, ClassFile> inputModels(Path path) throws IOException {
+        ClassSpace space;
+        try {
+            space = ClassSpace.load(path);
+        } catch (Exception e) {
+            throw new IOException("the input " + path + " cannot be read: " + e.getMessage(), e);
+        }
+        Map<String, ClassFile> out = new LinkedHashMap<>();
+        for (ClassNode node : space.classes()) {
+            if (node.isModule()) {
+                continue;
+            }
+            ClassFileEntry entry = node.base().orElse(null);
+            if (entry == null) {
+                continue;
+            }
+            out.put(node.name(), entry.classFile());
         }
         return out;
     }
