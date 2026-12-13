@@ -338,4 +338,41 @@ have no numbers to carry, so their cell spells the code alone; a rule that fired
 a winner keeps both, the code and the numbers, so a row carries its reason and its
 numbers at once.
 
+## The acceptance runs (stage 3)
+
+Two runs stand behind the numbers of the stage 3 acceptance (measured 2026-12-13, the
+tables in [design/07](../design/07-known-class-match.md#the-acceptance-of-the-stage-3-task-34)):
+the fixture run of the `r8-fixtures` group and the dataset run of the `bench` group.
+
+The fixtures, no dataset needed — the compiled fixture sources are the application
+base, the obfuscated jar of the profile is the input, the mapping of the same run is
+the truth (`KnownMatchAcceptanceTest`, runs under `-Pr8-fixtures`):
+
+```bash
+mvn -o -B clean verify -Pr8-fixtures,dex2jar -Ddex2jar.home=/path/to/dex-tools \
+    -Dmaven.repo.local=<repository>
+```
+
+The dataset, the real command line of the bench stand — the run evaluates itself
+against the mapping with `--expect-mapping` and exits 0 when the hard gates hold (the
+false `LIBRARY` verdicts on application truth at most 1%, no wrong-kind name):
+
+```bash
+java -cp <manipulator classes>:<annotate4j-core jar>:<annotate4j-classfile jar> \
+    annotate4j.classfile.manipulator.handler.KnownMatch \
+    --known fresh-2026-12-12/known/lib \
+    --known-app fresh-2026-12-12/app-classes.jar \
+    --mapping fresh-2026-12-12/mapping.txt --expect-mapping \
+    --report match-report.tsv \
+    fresh-2026-12-12/obf-release.jar
+```
+
+The libonly run is the same line without `--known-app`; its report is evaluated
+separately (`--evaluate <report>` with `--known-app` and `--vendored-prefix com/k2fsa/`
+named), because without the application base the handler's own truth holds no
+application classes and the gates would read nothing. The dataset run is pinned by the
+bench test `KnownMatchBenchTest` (`-Dbench.dataset=/path/to/fresh-2026-12-12`, skipped
+without it): it repeats the full run twice — the two reports must be byte-identical —
+and the libonly run, then asserts the gates and the pinned numbers.
+
 *Last updated: 2026-12-13*

@@ -763,4 +763,86 @@ input of 3 969 classes, the match and the evaluation — finishes in about a min
 a half, the build of the base taking most of it; the report of two runs over one
 command line is byte-identical.
 
+## The acceptance of the stage 3 (task 3.4)
+
+The numbers of this section were measured 2026-12-13 on the dataset manifest of the
+plan decision D26 (`fresh-2026-12-12`, the command lines in
+[functions/07](../functions/07-known-class-match.md)) and on the fixture of the stage 1
+under the pinned R8 9.6.0-alpha09; both acceptance tests publish them on every run and
+pin them, the hard gates fall on a violation and are never softened. The evaluation
+reads every report under the truth model of this repository — the class-line truth over
+3 969 credible classes (3 332 LIBRARY, 573 APP, 64 VENDORED).
+
+### The fixtures, three profiles
+
+The fixture application is compiled once without R8; that jar is the application base
+(`--known-app`), the obfuscated jar of every profile is the input, and the run evaluates
+itself against the mapping of the same run (`--expect-mapping`) over the safe defaults.
+The hard gates of the plan section 6 hold on every profile: no false `LIBRARY` on the
+application truth (the whole base is one application source, and every decided class
+carries an APP verdict), no wrong-kind name, and the primary names hold the 97% of the
+plan on all three profiles:
+
+| profile | credible | decided APP | false LIBRARY | wrong other-kind | full rows | exact primary | exit |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| (a) `RENAME_ONLY` | 11 | 10 (90.9%) | 0 | 0 | 10 | 10 (100%) | 0 |
+| (b) `SHRINK_ONLY` | 10 | 9 (90.0%) | 0 | 0 | 9 | 9 (100%) | 0 |
+| (v) `OPTIMIZE` | 6 | 3 (50.0%) | 0 | 0 | 3 | 3 (100%) | 0 |
+
+The classes left out stay `UNKNOWN` with `M-WEAK-EVIDENCE` — one per profile of (a) and
+(b), three on (v): the evidence minimum of the safe default holds them back, nothing is
+misnamed. Two classes of the fixture (the entry point and the kept interface) are the
+pass 0 anchors of every profile. The optimized profile decides half of its classes and
+keeps the accuracy of the names it awards: the inlined and merged classes carry evidence
+their own sources cannot explain under one pass of local tokens, so the share falls —
+the measured fact this profile is read for, and the criterion 6.1 stays where the plan
+puts it, on the release bench stand. The two runs of the renaming profile write
+byte-identical reports.
+
+### The dataset, with the application base and without
+
+The real `KnownMatch` runs end to end over the dataset: 104 library jars as `--known`,
+`app-classes.jar` as `--known-app`, `obf-release.jar` of 3 969 classes as the input, the
+mapping of the dataset given for `--expect-mapping`, the safe defaults (D14: `minR`
+0.60, no wave2, one pass). The libonly run repeats it without `--known-app`:
+
+| run | LIBRARY recall | false LIBRARY on APP | wrong other-kind | full / exact primary | anchors | verdicts |
+|---|---|---|---|---|---|---|
+| with the APP base | 563 of 3 332 (16.8%) | **1 of 573 (0.1%)** | **0** | 544 / 532 (97.7%) | 120 | LIBRARY 564, APP 115, UNKNOWN 3 290 |
+| libonly | 563 of 3 332 (16.8%) | 2 of 573 (0.3%) | 0 | 434 / 423 (97.4%) | 53 | LIBRARY 565, APP 0, UNKNOWN 3 404 |
+
+The confusion of the full run under the truth model: LIBRARY truth 2 769 `UNKNOWN` and
+563 `LIBRARY`; APP truth 521 `UNKNOWN`, 51 `APP` and 1 false `LIBRARY`; the 64 vendored
+classes all take `APP` — they stand in the application base (the typed sources of D25)
+and their preserved names make them pass 0 anchors. That is the difference from the
+prototype numbers of the fresh checks, where 62 vendored classes took `LIBRARY`: the
+prototype's `isApp` heuristic missed the dotted `com.k2fsa.` names (its finding 6),
+while the typed base assigns the kind the provenance gives. Both runs pass the hard
+gates — false `LIBRARY` on the application truth far below 1%, wrong-kind names none —
+and the libonly direction holds: without the APP base the false verdicts grow (2 against
+1), the vendored classes lose their verdicts entirely (their names stand in no source of
+the libonly base), and the anchors fall from 120 to 53.
+
+Two readings of the recall number, both documented rather than explained away:
+
+1. **16.8% is the pass 1 boundary of the stage.** The prototype of the plan measured the
+   same growth path on the same kind of input: 17.3% after the pass of local tokens,
+   26.1% after the relational passes (the plan section «Итерация 4»). The relational
+   passes with anchors are stage 4; the goal of 6.1 («не ниже 25% для безопасного
+   baseline») belongs to the release profile with the full matcher, and the stage 4
+   acceptance reads this number as its baseline.
+2. **Against the fresh checks by false, the comparable profile is `safe-strict`**, the
+   plain audit thresholds without the candidate options: it measured 1 false (0.20%)
+   where this run measures 1 (0.1%) — not worse. The `safe-r60` row of the fresh checks
+   (0 false, recall 28.9% under the member-gated evaluator) carried `tokFieldShape=1;
+   passes=6` — six passes and a field-shape token the stage 3 does not implement; its
+   numbers are the target of the stages 4–5, published as evidence, not as acceptance.
+
+The whole full run — the base of 17 536 variants, the input of 3 969 classes, the match
+and the self-evaluation — takes about two minutes on the development machine (measured
+2:06 wall clock, the base build taking most of it); the libonly run is a little lighter
+(16 698 variants, 53 anchors). The report of the run is byte-identical across runs and
+across sessions: the acceptance test re-writes it twice per invocation and compares the
+bytes, and the file matched the report of the stage 3.3 verification byte for byte.
+
 *Last updated: 2026-12-13*
