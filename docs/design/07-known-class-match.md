@@ -456,4 +456,88 @@ Three facts the measurement recorded, none of them assigned in advance:
   The test reprints the table on every run, so a fixture or R8 change that moves the
   shares beyond the pins fails loudly instead of silently.
 
+## The known base and its index (task 3.1)
+
+`KnownIndex`
+(`src/main/java/annotate4j/classfile/manipulator/match/KnownIndex.java`) is the typed
+base the matcher of stage 3 ranks against: every class of every known library and of the
+application itself, read once, fingerprinted, and indexed by token.
+
+### Reading without the class space
+
+The base is never read through `ClassSpace.load`: the class space forbids two classes
+with one binary name (`ClassSpaceException`), while a repeat of a name between the
+versions of the base is the norm the index exists for — one library often stands in the
+base in several versions, and each version explains a class of the input in its own way.
+So every artifact gets its own walk over the raw entries, in the match package: a jar or
+a zip through `JarFile`, a directory through a sorted `Files.walk` (the jars, zips,
+`.aar` files and loose `.class` files it holds), an `.aar` through its `classes.jar`, a
+single `.class` file as an artifact of one class. Each entry is parsed once by the
+`EntrySizeSupportLoader` of the model — one reading per artifact, the prototype's own
+pattern — and the binary name comes out of `this_class` of the model, never out of the
+path the entry sits under: the application jar of the bench keeps its classes under
+`.../classes/` path prefixes a path-read name would carry into the base. A module
+descriptor (`ACC_MODULE`) is no class of the base and is skipped. The parsed models live
+only for the build — each is dropped as soon as its fingerprint stands — so the build
+never holds two copies of the base.
+
+### The typed sources and the variants
+
+`Builder.addLibrary(path)` adds a LIBRARY source (the CLI reads it from `--known`),
+`Builder.addApplication(path)` an APP one (`--known-app`); the sources are read in the
+order they were added. For every binary name the index keeps the **list** of its
+variants — one variant per physical class file per artifact — each with its kind, its
+origin (the artifact file name), its multi-release version (`0` for a base file, `N` for
+a `META-INF/versions/N` entry, which is a variant of its own) and its
+`Fingerprint`. `variants(name)` gives the list, `names()` every name, `variantCount()`
+is the `N` of the weights. The fingerprints are read over the whole set of the names of
+the base — a class is external to a base fingerprint only when no variant of the base
+holds it — and the builder takes the fingerprinter as a parameter
+(`Builder.fingerprinter`), so the platform names of task 2.2 shape the `D` tokens of the
+base the same way they shape the tokens of the input.
+
+### The diagnostics, never exceptions
+
+The build explains what it met instead of failing or passing silently:
+
+- `W-KNOWN-KIND-CONFLICT` — one binary name stands in both a LIBRARY and an APP source.
+  The count is `kindConflicts()`, the sorted names `kindConflictNames()`, both variants
+  stay in their kinds;
+- `W-KNOWN-DUPLICATE-CLASS` — one artifact holds the same binary name twice (the
+  artifact was handed over twice, or carries foreign classes); both physical reads stay;
+- `W-KNOWN-AAR-NO-CLASSES` — an `.aar` without `classes.jar`; the base reads nothing
+  from it;
+- `W-KNOWN-UNREADABLE-ENTRY` — a class file the model cannot parse; the entry is
+  skipped, the rest of the artifact stands.
+
+All of them are `Diagnostic`s of the index (`diagnostics()`), none throws: a base that
+cannot be read in full is still a base, and the report says what was missed.
+
+### The document frequencies, the weights and the postings
+
+`df` of a token is the number of the **variants** whose fingerprint holds it; the weight
+of a token is `ln(N / df)` over the whole base, with the explicit `df = 0` policy: a
+token the base never holds is weighed with `df` as one — `ln(N / max(1, df))`, the
+weight of the rarest evidence is `ln(N)` — never with a silent `Infinity`. The evidence
+weight of a variant (`KnownVariant.weight()`) sums the weights of its distinct tokens
+with the multiplicity capped at `CAP` 3 — the same cap the survival shares of task 2.4
+and the matcher of 3.2 count with. The parameters are the appendix B table:
+`DF_MAX` 3000, `RARE_DF` 20, `CAP` 3, the `df = 0` policy spelled out. The postings
+(`postings(token)`) hold every variant whose fingerprint holds the token, sorted by
+name, origin, version and read order; they exist only for the tokens with `df` at most
+`DF_MAX` 3000 — on the bench dataset the widest token, `C:java/lang/Object`, stands in
+12220 variants and names no candidates — and a token with `df` at most `RARE_DF` 20 is
+rare (`rare(token)`), the mark the matcher counts its `minRare` by.
+
+### The boundaries
+
+No index file is built: the base is assembled at every run (the plan decision D10 is a
+P2) — on the bench dataset the whole build, the 104 library jars and the application jar
+(17536 variants, one per name; the 16 `module-info.class` files of the library jars are
+skipped) reads and fingerprints in about a minute. The build is deterministic: the
+sources in the order they were added, the walk of a directory sorted, every posting
+sorted. The base does not have to be complete: a class of the input no variant of the
+base holds leaves no posting and no name, and its match stays `UNKNOWN` — the safe
+outcome the plan names.
+
 *Last updated: 2026-12-13*

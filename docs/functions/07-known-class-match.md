@@ -191,4 +191,46 @@ method and constructor, and the signature-polymorphic methods of `MethodHandle` 
 `VarHandle` marked by their own class-file bytes. The provider is what a run hands to
 `new Renamer(space, options, externals)`; the wiring of the matcher — stage 3.
 
+## The known base (stage 3)
+
+`KnownIndex`
+(`src/main/java/annotate4j/classfile/manipulator/match/KnownIndex.java`) is the base the
+matcher ranks against, built at every run from the `--known` and `--known-app` sources.
+A source is any of:
+
+- a **jar** or a **zip** — every `.class` entry read once, in the order the archive
+  holds it;
+- a **directory** — walked sorted; every jar, zip and `.aar` inside is read, and loose
+  `.class` files of the walk are read as artifacts of one class;
+- an **`.aar`** — read through its `classes.jar`, which is extracted into a temporary
+  file and deleted after the read;
+- a single **`.class` file**.
+
+`--known` names the LIBRARY sources, `--known-app` the APP sources; both are repeatable
+and take the same shapes. The name of every class comes out of `this_class` of the class
+file, never out of the entry path (the application jar of the bench keeps its classes
+under `.../classes/` path prefixes); a module descriptor is skipped. The fingerprints of
+the base follow the same `--platform` names as the input: a `D` token keeps a method
+name only when the platform pins it, on both sides.
+
+One binary name holds a **list of variants** — one per physical class file per
+artifact — because a library often stands in the base in several versions; a
+`META-INF/versions/N` file is a variant of its own with the version recorded. The base
+reports what it met, it never refuses to work:
+
+| diagnostic | when |
+|---|---|
+| `W-KNOWN-KIND-CONFLICT` | one name stands in both a LIBRARY and an APP source (the count and the names are on the index, both variants stay) |
+| `W-KNOWN-DUPLICATE-CLASS` | one artifact holds the same binary name twice |
+| `W-KNOWN-AAR-NO-CLASSES` | an `.aar` without `classes.jar` |
+| `W-KNOWN-UNREADABLE-ENTRY` | a class file the model cannot parse |
+
+Over the variants the index counts the document frequency of every token (in how many
+variants it stands), the weights `ln(N / df)` — a token the base never holds is weighed
+with `df` as one, so a weight is never `Infinity` — and the postings «token → the
+variants holding it» for the tokens whose `df` is at most 3000; a token with `df` at
+most 20 is rare. The multiplicity of a token in one class counts with the cap of three,
+in the evidence weight of the variant as in the scores of the matcher. A class outside
+the base holds no posting and no name: its match stays `UNKNOWN`.
+
 *Last updated: 2026-12-13*
