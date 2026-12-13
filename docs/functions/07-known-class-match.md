@@ -70,7 +70,7 @@ section 4.6:
 | column | what |
 |---|---|
 | `obf` | the binary name of the class of the input |
-| `verdict` | `LIBRARY`, `APP`, `MIXED` or `UNKNOWN` |
+| `verdict` | `LIBRARY`, `APP`, `MIXED`, `UNKNOWN`, or the experimental `LIKELY_LIBRARY` of the wave (the task 4.4, only with `--rule wave2=true`) |
 | `kind` | the kind of the outcome (the stage 4, task 4.3): `full` when the verdict carries awarded names, `verdict` for a verdict without a name the passes wrote, `contributor` when the analysis explained the class with one source, `merged` with two and more sources, `none` when nothing explained the class — the evaluator counts the primary names over the `full` rows only |
 | `names` | the awarded names, the primary first; when no name is awarded — the alternatives of the band, so the list stays in the report for the twins and for the lost uniqueness too; pipeline-separated |
 | `category` | the truth category of the plan (1 kept, 2 renamed, 3 merged, 4 synthesized) |
@@ -90,11 +90,12 @@ line per input, the base line — `known: <classes> classes, <variants> variants
 base (<library> library sources, <app> application sources)`, with a
 `base diagnostics: n` line when the base read met anything worth naming — the
 `platform:` line with `--platform`, the effective options in the `rules:` line, and the
-counters of the run: `verdicts: LIBRARY n, APP m, UNKNOWN k`, `problems:` with the
-counts of the reason codes (the counts descending, the codes breaking the ties;
-`problems: none` when every class took a verdict), `anchors:` and `twins:`, then the
-`report:` path. With `--expect-mapping` the metrics of the evaluation follow, and the
-summary ends with `RESULT: OK` or `RESULT: FAILURES=<n>`.
+counters of the run: `verdicts: LIBRARY n, APP m, MIXED k, UNKNOWN l, LIKELY_LIBRARY p`,
+`problems:` with the counts of the reason codes (the counts descending, the codes
+breaking the ties; `problems: none` when every class took a verdict), `anchors:` and
+`twins:`, the wave line `wave2: off` (or `wave2: n LIKELY_LIBRARY`), then the `report:`
+path. With `--expect-mapping` the metrics of the evaluation follow, and the summary ends
+with `RESULT: OK` or `RESULT: FAILURES=<n>`.
 
 The `anchors:` line spells the growth of the anchor map by the passes of the stage 4:
 `anchors: 5 (pass 0: 1, pass 1: 2, pass 2: 5)` — the total first, then the size of the
@@ -310,13 +311,17 @@ unknown key or a wrong value as a preflight error:
 | `mixGap` | 0.15 | the smallest recall lead over a rival that explains the same tokens |
 | `maxSources` | 6 | how many sources one merged class may take at most |
 | `libShare` | 0.85 | the non-overlapping explanation a contributor verdict needs for LIBRARY over MIXED |
+| `wave2` | false | the experimental wave of the stage 4 (the task 4.4, the decision D20): the classes the passes and the contributor analysis both left unknown are re-decided under the wave thresholds and the passing ones take `LIKELY_LIBRARY` — off by default, measurement only |
 
 `serialize()` spells the values in the `key=value;...` shape the summary prints, with a
 decimal point and two fixed decimals, always in the same order — the safe defaults give
-`minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6;mixMinR=0.35;mixMinP=0.20;mixRare=2;mixGap=0.15;maxSources=6;libShare=0.85`.
+`minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6;mixMinR=0.35;mixMinP=0.20;mixRare=2;mixGap=0.15;maxSources=6;libShare=0.85;wave2=false`.
 The default of six is the K ≤ 6 of the plan section 4.5 whose repeated runs the
 appendix B carried into the safe default; `--rule passes=N` overrides it, and a run at
-`passes=1` repeats the one-pass report byte for byte.
+`passes=1` repeats the one-pass report byte for byte. The wave never reuses the run's
+own thresholds: it re-decides on a copy of the options with `minR` 0.50, `minP` 0.08 and
+`minRare` 1 (the constants `WAVE_MIN_R`/`WAVE_MIN_P`/`WAVE_MIN_RARE` of the D20
+candidate configuration), so `--rule minR=…` never loosens the run itself.
 
 ### The rules and their codes
 
@@ -420,6 +425,34 @@ cannot enter the exact-primary count and cannot misname. The truth category 3 of
 plan (a merged class) is never named after one of its donors: the contributor row holds
 no name to take.
 
+### The experimental wave LIKELY_LIBRARY (stage 4, task 4.4)
+
+`--rule wave2=true` turns the weakened wave of the plan decision D20 on; the key is
+`false` by default, and the summary spells it in the `rules:` line of every run. The
+wave runs strictly after the contributor analysis and re-decides only the classes the
+passes and the analysis both left without a verdict: the decision runs once more on a
+copy of the options under `minR` 0.50, `minP` 0.08, `minRare` 1, and the classes its own
+rules decide take the `LIKELY_LIBRARY` verdict — never `LIBRARY`.
+
+The borders of the verdict, all pinned by tests: no name is given out and the band of
+the wave decision is not published (the names at the loosened thresholds are the guesses
+D20 refuses — the prototype measured 92–94% name accuracy there); the row carries no
+anchor, and there is no later pass that could read one; a rename query or a `--split`
+entry can never come out of it (the stages that apply names skip every row without an
+awarded name); the class it decided is not re-decided, and a class the passes or the
+contributor analysis decided is never taken by the wave. A wave row may carry the code
+of the rule its own decision fired after the winner (`M-NAME-AMBIGUOUS` — the wave
+proved the kind, not the name) by the usual code+numbers convention.
+
+The summary publishes the wave on its own line: `wave2: off` under the default,
+`wave2: 3 LIKELY_LIBRARY` when the run turned it on. The evaluation reads a LIKELY_LIBRARY
+row into no gate and no recall: it is no false `LIBRARY` on the application truth (the
+hard gate of section 6 never moves because of the wave), it joins no executable recall,
+and the primary metrics skip it — the row carries no name. Against a baseline report the
+evaluator counts the additions (`wave2 additions detected: n` with the R distribution of
+the stats cells), split by the truth kinds beside it. The fullness of the wave is
+published on this separate line and never enters the executable recall of 6.1.
+
 ## The acceptance runs (stage 3; re-pinned by the stage 4)
 
 Two runs stand behind the numbers of the stage 3 acceptance (measured 2026-12-13, the
@@ -462,6 +495,10 @@ named), because without the application base the handler's own truth holds no
 application classes and the gates would read nothing. The dataset run is pinned by the
 bench test `KnownMatchBenchTest` (`-Dbench.dataset=/path/to/fresh-2026-12-12`, skipped
 without it): it repeats the full run twice — the two reports must be byte-identical —
-and the libonly run, then asserts the gates and the pinned numbers.
+and the libonly run, then asserts the gates and the pinned numbers. The wave
+measurement of the task 4.4 is the dataset line with `--rule wave2=true` added; its
+report is evaluated against the baseline report of the safe default, the additions
+counted with their truth kinds beside them — the bench test runs it as a measurement
+and pins the counts separately, the default pins never reading the wave.
 
 *Last updated: 2026-12-13*

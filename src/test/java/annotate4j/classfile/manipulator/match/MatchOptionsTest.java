@@ -85,19 +85,41 @@ public class MatchOptionsTest {
                 "minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03"
                         + ";maxAlt=8;usePreservedNames=true;passes=6"
                         + ";mixMinR=0.35;mixMinP=0.20;mixRare=2;mixGap=0.15;maxSources=6"
-                        + ";libShare=0.85");
+                        + ";libShare=0.85;wave2=false");
         Assert.assertEquals(new MatchOptions().withMinR(0.5).withUsePreservedNames(false)
                         .withPasses(1).withLibShare(0.9).serialize(),
                 "minEvidence=5;minR=0.50;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03"
                         + ";maxAlt=8;usePreservedNames=false;passes=1"
                         + ";mixMinR=0.35;mixMinP=0.20;mixRare=2;mixGap=0.15;maxSources=6"
-                        + ";libShare=0.90");
+                        + ";libShare=0.90;wave2=false");
         Assert.assertEquals(new MatchOptions().serialize(), new MatchOptions().serialize(),
                 "two runs of the same options serialize to the same bytes");
     }
 
-    public void theRuleOverridesParseIntoCopiesAndRejectTheUnknown() {
-        Assert.assertSame(MatchOptions.parse(""), MatchOptions.DEFAULTS, "a blank rule gives the defaults");
+    public void theWaveIsTheExperimentalKeyOffByDefault() {
+        MatchOptions options = new MatchOptions();
+        Assert.assertFalse(options.wave2(),
+                "the wave D20 is off by default: no LIKELY_LIBRARY without the key");
+        Assert.assertFalse(MatchOptions.DEFAULT_WAVE2);
+        Assert.assertEquals(MatchOptions.WAVE_MIN_R, 0.50, 1e-12,
+                "the candidate configuration of the plan for the wave");
+        Assert.assertEquals(MatchOptions.WAVE_MIN_P, 0.08, 1e-12);
+        Assert.assertEquals(MatchOptions.WAVE_MIN_RARE, 1);
+        MatchOptions waved = options.withWave2(true);
+        Assert.assertTrue(waved.wave2(), "the wither turns the wave on");
+        Assert.assertEquals(waved.minR(), 0.60, 1e-12,
+                "the wave thresholds are not the run thresholds: the wave re-decides on"
+                        + " a copy, the defaults of the run never move");
+        Assert.assertEquals(options, MatchOptions.DEFAULTS, "the original never changed");
+        Assert.assertEquals(MatchOptions.parse("wave2=true"), waved, "the key parses");
+        Assert.assertTrue(new MatchOptions().serialize().endsWith(";wave2=false"),
+                "the effective options spell the wave key");
+        Assert.assertTrue(MatchOptions.parse("wave2=true").serialize().endsWith(";wave2=true"));
+        Assert.assertThrows(IllegalArgumentException.class,
+                () -> MatchOptions.parse("wave2=on"));
+    }
+
+    public void theRuleOverridesParseIntoCopiesAndRejectTheUnknown() {        Assert.assertSame(MatchOptions.parse(""), MatchOptions.DEFAULTS, "a blank rule gives the defaults");
         Assert.assertEquals(MatchOptions.parse("minR=0.05;minRare=1"),
                 MatchOptions.DEFAULTS.withMinR(0.05).withMinRare(1), "two overrides compose");
         Assert.assertEquals(MatchOptions.parse("usePreservedNames=false;passes=2;minEvidence=3"),

@@ -1179,4 +1179,86 @@ of the task 4.2 — the kind column renames the rows the run already wrote, no v
 moved; the census of the blockers reads the same rows by their stats cells as before,
 nothing changed.
 
+## The experimental wave LIKELY_LIBRARY (task 4.4)
+
+The stage added the weakened wave of the plan decision D20 behind the `wave2` key of
+`MatchOptions` — `false` by default, and the run turns it on only by the explicit
+`--rule wave2=true`. The wave exists for measurement: the checks of 2026-12-11 (the
+reason D20 gives) found the prototype's marked run carrying 207 wave2-`LIBRARY` verdicts,
+85 of them merged classes and 35 with R under 0.60, with no measured false ones — not
+enough for the gate by the principle of erring on the safe side. So the wave's verdict
+is `LIKELY_LIBRARY`, never `LIBRARY`, and the implementation holds every border the plan
+names, each pinned by a test:
+
+- **No name, no band.** The wave outcome carries no name — the report row keeps the
+  names cell empty and does not fall back to the alternatives of its own decision: the
+  names at the loosened thresholds are the very guesses D20 refuses (the prototype
+  measured 92–94% name accuracy there, and an executable wave with names was already
+  rejected by the check). The numbers of the wave decision stay in the stats cell in the
+  `R/P/rare/alts` shape — the R distribution of the additions is read from them — and a
+  wave decision that fired the name rule (`M-NAME-AMBIGUOUS`, the kind proven, the name
+  not) carries that code by the usual code+numbers convention.
+- **No anchor.** The wave adds nothing to the anchor map, and it runs after every pass
+  that could read one — there is no later pass a wave verdict could lend a relational
+  token to. The fixture test pins the anchor map of the wave run equal to the map of
+  the safe run, and the neighbour of a wave-decided class gains nothing.
+- **No split, no rename, no fullness.** Stage 5 applies names only to `PRIMARY` rows,
+  and a LIKELY_LIBRARY row is never one (no name, primary UNKNOWN); the evaluation
+  counts the wave into no recall, no gate and no primary metric — the fullness of the
+  wave is published on its own line and never enters the executable recall of 6.1.
+- **The order.** The wave runs strictly after the contributor analysis (the reading of
+  the line 392 of the plan: «классы, не решённые проходами **и** contributor-анализом»),
+  and it re-decides only the classes still without a verdict — a class the passes or the
+  analysis decided keeps its row, which the fixture test pins on the merged classes of
+  the task 4.2: with `wave2=true` they stay the contributor verdicts they were.
+- **Its own rules decide.** The wave re-decides once, on a copy of the options under the
+  D20 candidate configuration — `minR` 0.50, `minP` 0.08, `minRare` 1, every other
+  parameter (the gap, the band, the kinds argument, the compatibility filter, the
+  evidence minimum) the run's own. The thresholds are never reused as the global ones:
+  `--rule minR=…` loosens nothing but the run it names, and the wave copy is built where
+  the wave runs. A class the wave rules did not decide keeps the row the passes wrote.
+
+The evaluation reads the wave against a baseline report (`evaluate(report, truth,
+baseline)`): the additions are the LIKELY_LIBRARY verdicts the baseline held UNKNOWN,
+counted with their truth kinds beside them — `wave2OnLibraryTruth()` against
+`wave2OnAppTruth()`, the wave's own risk line — and with the R distribution of the
+stats cells. The hard gates cannot move: a LIKELY_LIBRARY verdict is no `LIBRARY`, so
+it is no false one and no recall; the wrong-kind gate reads names, and the wave gives
+none. The summary publishes the wave on its own line — `wave2: off` under the default,
+`wave2: n LIKELY_LIBRARY` when the run turned it on.
+
+The measured numbers of the dataset stand below, beside the comparison D20 names.
+
+**The measured numbers.** The wave run of 2026-12-13 on `fresh-2026-12-12` (the same
+command line as the safe default with `--rule wave2=true` added, evaluated against the
+baseline report of the safe default; the bench test publishes them on every run and
+pins them exactly — the run is byte-deterministic):
+
+| run | LIKELY_LIBRARY | on library truth | on app truth | R distribution of the additions | false LIBRARY (was) | cost |
+|---|---:|---:|---:|---|---:|---:|
+| `wave2=true` against the safe default | **168** | **158** | **10** | ≥0.81: 62, 0.70–0.81: 27, 0.60–0.70: 16, 0.50–0.60: 32, the fired name rule: 31 | **1 (1)** | +235 s |
+
+The reading: the wave decided 168 classes the passes and the contributor analysis had
+both left unknown — 158 of them on classes of library truth (the «wave2-добавки» the
+owner reads beside the executable recall of 6.1, never inside it), **10 on classes of
+application truth — the wave's own risk line**: had the wave been executable, those
+would have been false LIBRARY verdicts, which is exactly why D20 keeps it experimental.
+The false LIBRARY verdicts of the run stayed at **one** (the same pass-decided class as
+without the wave), the wrong-kind names at zero, and the exit at 0 — the hard gates
+cannot read the wave. The R distribution shows the loosened band working as planned:
+32 additions stand in the [0.50, 0.60) window the safe default holds back, and 31 rows
+carry the fired name rule (`M-NAME-AMBIGUOUS` — the wave proved the kind, not the name;
+their stats cell leads with the code, which the R-bucket reader spells as `?`).
+
+Against the comparison of the plan (D20, the BEST5 prototype): the prototype marked 207
+wave2-`LIBRARY`, 85 of them merged classes and 35 with R under 0.60. This wave is
+smaller and cleaner: the merged classes never reach it — the contributor analysis of
+the task 4.2 explains them first (73 verdicts: 5 LIBRARY, 14 APP, 54 MIXED), the
+reading of the line 392 («не решённые проходами **и** contributor-анализом») pinned by
+a test; the loosened band stands at 32 rows, comparable with the prototype's 35; and
+the verdict is `LIKELY_LIBRARY` — report-only, no name, no anchor, no split, no share
+of the executable recall. The conditions of the future inclusion D20 names stand
+unchanged: the contributor analysis of the residue (done, 4.2), a second application
+and a second version of R8 — pending.
+
 *Last updated: 2026-12-13*

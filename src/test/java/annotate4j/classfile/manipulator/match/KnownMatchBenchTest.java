@@ -30,7 +30,11 @@ import java.util.Locale;
  * so the share of the recall the contributor analysis brings stays visible. The run
  * without the application base (libonly) publishes beside it: without the APP base the
  * false verdicts grow — the direction the fresh checks of 2026-12-12 taught for the
- * prototype — and the two runs of one command line write byte-identical reports.
+ * prototype — and the two runs of one command line write byte-identical reports. The
+ * experimental wave of the task 4.4 runs beside them as a measurement: the same command
+ * line with {@code --rule wave2=true}, its additions evaluated against the baseline
+ * report of the safe default and pinned separately — the default run itself carries no
+ * LIKELY_LIBRARY and its pins never read the wave.
  *
  * <p>The numbers are not assigned in advance: the first run publishes them on stdout,
  * the constants pin them afterwards. Until the pins stand the tests fall with the
@@ -82,6 +86,24 @@ public class KnownMatchBenchTest {
     /** The slack of the contributor counts: two classes of a run of almost four thousand. */
     private static final long CONTRIBUTOR_SLACK = 2;
 
+    /**
+     * The measured numbers of the experimental wave (the task 4.4, {@code --rule
+     * wave2=true}) on the same dataset, measured 2026-12-13 on {@code
+     * fresh-2026-12-12} against the baseline report of the safe default: the additions,
+     * their truth kinds and their R distribution. The run is byte-deterministic, so the
+     * counts pin exactly. The comparison of the plan (D20): the BEST5 prototype marked
+     * 207 wave2-LIBRARY, 85 of them merged classes and 35 with R under 0.60 — this
+     * wave is smaller and cleaner: the merged classes the contributor analysis of the
+     * task 4.2 explained first never reach the wave (73 verdicts there), the loosened
+     * band stands at 32 rows with R in [0.50, 0.60), 31 rows carry the fired name rule
+     * (the kind proven, the name not) and the verdict is never an executable LIBRARY —
+     * the false LIBRARY verdicts of the run stay at one.
+     */
+    private static final boolean WAVE2_PINS_TAKEN = true;
+    private static final long PINNED_WAVE2_ADDITIONS = 168;
+    private static final long PINNED_WAVE2_ON_LIBRARY = 158;
+    private static final long PINNED_WAVE2_ON_APP = 10;
+
     /** The exit code and the summary of one handler run. Immutable. */
     private static final class Run {
         final int exitCode;
@@ -108,6 +130,13 @@ public class KnownMatchBenchTest {
     private long contributorLibrary;
     private long contributorApp;
     private long contributorMixed;
+    /** The experimental wave: the same command line with the wave2 key turned on. */
+    private Path wave2Report;
+    private MatchEvaluation wave2;
+    private Run wave2Run;
+    private long wave2Millis;
+    /** The LIKELY_LIBRARY rows of the wave report, counted from the TSV itself. */
+    private long likelyRows;
 
     @BeforeClass
     public void runTheAcceptanceRuns() throws Exception {
@@ -134,8 +163,19 @@ public class KnownMatchBenchTest {
         long t2 = System.nanoTime();
         this.libonlyRun = run(libonlyArgs);
         this.libonlyMillis = (System.nanoTime() - t2) / 1_000_000;
+        // the experimental wave of the task 4.4: the owner turns it on for measurements
+        String[] wave2Args = {"--known", lib.toString(), "--known-app", app.toString(),
+                "--mapping", mapping.toString(), "--rule", "wave2=true",
+                "--report", work.resolve("wave2.tsv").toString(), input.toString()};
+        long t3 = System.nanoTime();
+        this.wave2Run = run(wave2Args);
+        this.wave2Millis = (System.nanoTime() - t3) / 1_000_000;
+        this.wave2Report = work.resolve("wave2.tsv");
         this.full = MatchEvaluation.evaluate(fullReport, MatchBench.truth(), null);
         this.libonly = MatchEvaluation.evaluate(libonlyReport, MatchBench.truth(), null);
+        // the additions of the wave against the baseline report of the safe default
+        this.wave2 = MatchEvaluation.evaluate(wave2Report, MatchBench.truth(), fullReport);
+        this.likelyRows = countVerdictRows(wave2Report, "LIKELY_LIBRARY");
         long[] contributors = countContributors(fullReport);
         this.contributorLibrary = contributors[0];
         this.contributorApp = contributors[1];
@@ -210,6 +250,61 @@ public class KnownMatchBenchTest {
         Assert.assertEquals(libonly.falseLibraryOnApp(), PINNED_LIBONLY_FALSE,
                 "the libonly false verdicts stand at their pinned place: "
                         + libonly.falseLibraryOnApp() + " against " + PINNED_LIBONLY_FALSE);
+    }
+
+    // ---------------------------------------------------------------- the wave (4.4)
+
+    /**
+     * The experimental wave, measured on the dataset (the owner turned it on for the
+     * measurement): the default run carries no LIKELY_LIBRARY anywhere, the wave run
+     * publishes its additions against the baseline report of the safe default — the
+     * total, the truth kinds (the additions on the library truth against the ones on
+     * the application truth, the wave's own risk line), the R distribution, the cost —
+     * and the hard gates stay where they were, because the experimental verdict is no
+     * executable LIBRARY. The comparison of the plan (D20): the BEST5 prototype marked
+     * 207 wave2-LIBRARY, 85 of them merged classes and 35 with R under 0.60 — the
+     * measured counts of this implementation stand beside it.
+     */
+    public void theWave2AdditionsPublishAgainstTheBaseline() throws IOException {
+        System.out.println(String.format(Locale.ROOT,
+                "== wave2: additions %d against the baseline (on library truth %d, on app"
+                        + " truth %d), LIKELY_LIBRARY rows in the report %d, R distribution"
+                        + " %s, false LIBRARY %d (the full run: %d), wave run %d ms",
+                wave2.wave2Additions(), wave2.wave2OnLibraryTruth(), wave2.wave2OnAppTruth(),
+                likelyRows, wave2.wave2RecallBuckets(), wave2.falseLibraryOnApp(),
+                full.falseLibraryOnApp(), wave2Millis));
+        System.out.println(wave2Run.summary.lines()
+                .filter(line -> line.startsWith("verdicts:") || line.startsWith("wave2:")
+                        || line.startsWith("rules:")).reduce((a, b) -> a + "\n" + b).orElse(""));
+        Assert.assertEquals(likelyRows, wave2.wave2Additions(),
+                "every LIKELY_LIBRARY row of the wave report is an addition against the"
+                        + " baseline: the wave decided only classes the safe default left"
+                        + " unknown");
+        Assert.assertEquals(full.falseLibraryOnApp(), wave2.falseLibraryOnApp(),
+                "the wave moves no false LIBRARY: its verdict is not an executable one");
+        Assert.assertEquals(wave2.wrongOtherKind(), 0L,
+                "the wave carries no name, so no wrong-kind name can stand");
+        // the default run of the same command line: no LIKELY_LIBRARY anywhere
+        Assert.assertEquals(countVerdictRows(fullReport, "LIKELY_LIBRARY"), 0L,
+                "the safe default gives no LIKELY_LIBRARY: the wave is off by default");
+        if (!WAVE2_PINS_TAKEN) {
+            Assert.fail("the numbers of the wave2 run are not taken yet (measured"
+                    + " additions=" + wave2.wave2Additions() + ", on library truth "
+                    + wave2.wave2OnLibraryTruth() + ", on app truth " + wave2.wave2OnAppTruth()
+                    + ", rows=" + likelyRows + ", buckets=" + wave2.wave2RecallBuckets()
+                    + ", exit=" + wave2Run.exitCode + ", " + wave2Millis + " ms): the first"
+                    + " run publishes them on stdout, the measured numbers go to"
+                    + " docs/design/07-known-class-match.md and the constants of this test"
+                    + " pin them");
+        }
+        Assert.assertEquals(wave2Run.exitCode, 0, "the wave run passes its own gates");
+        Assert.assertEquals(wave2.wave2Additions(), PINNED_WAVE2_ADDITIONS,
+                "the wave additions stand at their pinned place");
+        Assert.assertEquals(wave2.wave2OnLibraryTruth(), PINNED_WAVE2_ON_LIBRARY,
+                "the wave additions on the library truth stand at their pinned place");
+        Assert.assertEquals(wave2.wave2OnAppTruth(), PINNED_WAVE2_ON_APP,
+                "the wave additions on the application truth — the wave's own risk line"
+                        + " — stand at their pinned place");
     }
 
     // ---------------------------------------------------------------- the runs
@@ -294,5 +389,17 @@ public class KnownMatchBenchTest {
             }
         }
         return new long[] {library, app, mixed};
+    }
+
+    /** The rows of one report whose verdict column spells the given verdict. */
+    private static long countVerdictRows(Path report, String verdict) throws IOException {
+        long out = 0;
+        for (String line : Files.readAllLines(report, StandardCharsets.UTF_8)) {
+            String[] cells = line.split("\t", -1);
+            if (cells.length > 2 && cells[1].equals(verdict)) {
+                out++;
+            }
+        }
+        return out;
     }
 }

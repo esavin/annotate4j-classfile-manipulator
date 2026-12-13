@@ -99,6 +99,16 @@ import java.util.TreeSet;
  * carries no name and becomes no anchor. A class the analysis cannot explain keeps the
  * row the passes wrote.
  *
+ * <p><strong>The experimental wave (the stage 4, task 4.4; the plan decision D20).</strong>
+ * When {@link MatchOptions#wave2()} is on — only by the explicit {@code wave2=true} rule
+ * key, off by default — the classes the passes and the contributor analysis both left
+ * without a verdict are re-decided on a copy of the options under the loosened
+ * thresholds ({@code WAVE_MIN_R} 0.50, {@code WAVE_MIN_P} 0.08, {@code WAVE_MIN_RARE} 1)
+ * and the passing ones take {@code LIKELY_LIBRARY}: the kind is probably a library, the
+ * proof is not one an executable verdict may stand on. The wave gives no name and
+ * publishes no band, anchors nothing — the wave runs after every pass that could read
+ * an anchor — and a class the wave rules did not decide keeps its row.
+ *
  * @author Eugene Savin
  */
 public final class Matcher {
@@ -157,7 +167,7 @@ public final class Matcher {
             if (anchors.containsKey(obf)) {
                 continue;
             }
-            decided.put(obf, decide(obf, entry.getValue(), 1, anchors, null));
+            decided.put(obf, decide(obf, entry.getValue(), 1, anchors, null, options));
         }
         // first the twins, then the uniqueness
         markTwins(decided);
@@ -221,7 +231,8 @@ public final class Matcher {
                 }
                 Decision decision;
                 if (dirty == null || dirty.contains(obf) || !cache.containsKey(obf)) {
-                    decision = decide(obf, entry.getValue(), pass, bound, inputIndexes);
+                    decision = decide(obf, entry.getValue(), pass, bound, inputIndexes,
+                            options);
                     // the cache keeps the pre-twins state: the twins and the uniqueness
                     // write into the decisions of their own pass, never into the cache
                     cache.put(obf, decision.copy());
@@ -287,6 +298,41 @@ public final class Matcher {
                     contributors.analyze(entry.getKey(), print, bound, inputIndexes);
             if (contributor != null) {
                 entry.setValue(contributor);
+            }
+        }
+        // the experimental wave of the stage 4 (task 4.4; the plan decision D20), on
+        // only by the explicit wave2 key: the classes the passes and the contributor
+        // analysis both left without a verdict are re-decided on a copy of the options
+        // under the loosened thresholds of D20 — minR 0.50, minRare 1, minP 0.08 — and
+        // the passing ones take LIKELY_LIBRARY, never LIBRARY. Report only: the wave
+        // gives no name and publishes no band (the names at the loosened thresholds are
+        // the guesses D20 refuses), adds nothing to the anchor map — there is no later
+        // pass that could read it — and its recall is published separately, never inside
+        // the executable one.
+        if (options.wave2()) {
+            MatchOptions waveOptions = options.withMinR(MatchOptions.WAVE_MIN_R)
+                    .withMinP(MatchOptions.WAVE_MIN_P).withMinRare(MatchOptions.WAVE_MIN_RARE);
+            for (Map.Entry<String, MatchResult.ClassMatch> entry : out.entrySet()) {
+                if (entry.getValue().verdict() != MatchResult.Verdict.UNKNOWN
+                        || entry.getValue().contributor()) {
+                    continue;                // a decided or a contributor class stays
+                }
+                Fingerprint print = classes.get(entry.getKey());
+                if (print == null) {
+                    continue;
+                }
+                // the evidence of the last pass: the local tokens plus the relational
+                // ones the anchors bound at the stop spell — the reading the contributor
+                // analysis fixed
+                Decision wave = decide(entry.getKey(), print, 2, bound, inputIndexes,
+                        waveOptions);
+                if (wave.verdict == MatchResult.Verdict.UNKNOWN) {
+                    continue;                // the wave rules did not decide it either
+                }
+                entry.setValue(new MatchResult.ClassMatch(entry.getKey(),
+                        MatchResult.Verdict.LIKELY_LIBRARY, List.of(), wave.alternatives,
+                        wave.problem, 0, false, wave.recall, wave.precision, wave.rare,
+                        wave.evidence));
             }
         }
         return new MatchResult(out, bound, options, byPass);
@@ -406,10 +452,12 @@ public final class Matcher {
      * The evidence, the candidates, the ranking and the rules of one class — everything
      * but the twins and the uniqueness, which need the decisions of the other classes.
      * From the pass 2 on the evidence gains the relational tokens the anchors bound so
-     * far spell, and the precision reads the whole weight of the candidate.
+     * far spell, and the precision reads the whole weight of the candidate. The rules
+     * come in as a parameter: the passes run under the options of the run, the
+     * experimental wave under its loosened copy (the task 4.4).
      */
     private Decision decide(String obf, Fingerprint print, int pass, Map<String, String> bound,
-                            MatchIndexes inputIndexes) {
+                            MatchIndexes inputIndexes, MatchOptions rules) {
         Decision decision = new Decision();
         decision.obf = obf;
         decision.print = print;
@@ -428,7 +476,7 @@ public final class Matcher {
             evidence += Math.min(token.getValue(), KnownIndex.CAP) * weight(token.getKey());
         }
         decision.evidence = evidence;
-        if (evidence < options.minEvidence()) {
+        if (evidence < rules.minEvidence()) {
             decision.problem = MatchResult.M_WEAK_EVIDENCE;
             return decision;
         }
@@ -458,7 +506,7 @@ public final class Matcher {
             double recall = acc.matchedIn / evidence;
             double precision = relational
                     ? precision(variant, counts) : localPrecision(variant, counts);
-            double score = recall * Math.pow(precision, options.beta());
+            double score = recall * Math.pow(precision, rules.beta());
             ranked.add(new Scored(variant, recall, precision, score, acc.rare));
         }
         ranked.sort((one, two) -> {
@@ -494,19 +542,19 @@ public final class Matcher {
         decision.score = winner.score;
         decision.rare = winner.rare;
         decision.winnerName = winner.variant.name();
-        if (winner.recall < options.minR()) {
+        if (winner.recall < rules.minR()) {
             decision.problem = MatchResult.M_RECALL;
             return decision;
         }
-        if (winner.precision < options.minP()) {
+        if (winner.precision < rules.minP()) {
             decision.problem = MatchResult.M_PRECISION;
             return decision;
         }
-        if (winner.rare < options.minRare()) {
+        if (winner.rare < rules.minRare()) {
             decision.problem = MatchResult.M_RARE;
             return decision;
         }
-        double floor = winner.recall - options.altR();
+        double floor = winner.recall - rules.altR();
         Scored next = null;
         int bandEnd = 0;
         for (int i = 0; i < compatible.size(); i++) {
@@ -525,7 +573,7 @@ public final class Matcher {
             }
         }
         decision.alternatives = List.copyOf(band);
-        if (next != null && winner.score - next.score < options.gap()) {
+        if (next != null && winner.score - next.score < rules.gap()) {
             decision.problem = MatchResult.M_AMBIGUOUS;
             return decision;
         }
@@ -538,7 +586,7 @@ public final class Matcher {
             }
         }
         decision.verdict = kind;
-        if (!onePackage(band) || band.size() > options.maxAlt()) {
+        if (!onePackage(band) || band.size() > rules.maxAlt()) {
             decision.problem = MatchResult.M_NAME_AMBIGUOUS;
             return decision;
         }

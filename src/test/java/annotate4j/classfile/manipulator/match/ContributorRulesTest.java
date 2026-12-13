@@ -313,6 +313,24 @@ public class ContributorRulesTest {
                 "the single-source contributor row with its sources");
     }
 
+    public void theWaveOfTheTaskNeverTakesAContributorClass() {
+        // the reading of the line 392 of the plan («классы, не решённые проходами И
+        // contributor-анализом»): the wave runs strictly after the contributor analysis
+        // and re-decides only the classes it left without a verdict
+        MatchResult result = run(allNames(), base, MatchOptions.parse("wave2=true"));
+        Assert.assertEquals(result.classes().get("a/Merged").verdict(),
+                MatchResult.Verdict.LIBRARY,
+                "the contributor verdict of two donors stands: the wave did not take it");
+        Assert.assertEquals(result.classes().get("a/Merged").sources().size(), 2,
+                "the sources stay");
+        Assert.assertEquals(result.classes().get("a/AppMerge").verdict(),
+                MatchResult.Verdict.APP, "the APP contributor verdict stands");
+        Assert.assertEquals(result.classes().get("a/PartMix").verdict(),
+                MatchResult.Verdict.MIXED, "the MIXED contributor verdict stands");
+        Assert.assertNotEquals(result.classes().get("a/Merged").verdict(),
+                MatchResult.Verdict.LIKELY_LIBRARY);
+    }
+
     public void passesOneAgreesWithTheDefaultRunOnLocalEvidence() {
         MatchResult one = run(allNames(), base, MatchOptions.DEFAULTS.withPasses(1));
         MatchResult six = run(allNames(), base, MatchOptions.DEFAULTS);

@@ -34,6 +34,8 @@ public final class MatchEvaluation {
     private long falseLibraryOnApp;
     private long falseLibraryFromWave2;
     private long wave2Additions;
+    private long wave2OnLibraryTruth;
+    private long wave2OnAppTruth;
     private final Map<String, Long> wave2RecallBuckets = new LinkedHashMap<>();
     private final Map<String, Map<String, Long>> confusion = new LinkedHashMap<>();
     private long fullRows;
@@ -90,12 +92,18 @@ public final class MatchEvaluation {
                 e.vendoredLibraryVerdicts++;
             }
             boolean wave2 = false;
-            if (!baselineRows.isEmpty()) {
-                String was = baselineRows.getOrDefault(obf, Map.of())
-                        .getOrDefault("verdict", "UNKNOWN");
-                wave2 = "UNKNOWN".equals(was)
-                        && ("LIBRARY".equals(verdict) || "APP".equals(verdict))
-                        && "verdict".equals(row.getOrDefault("kind", ""));
+            if ("LIKELY_LIBRARY".equals(verdict)) {
+                // the experimental verdict of the wave (the stage 4, task 4.4): the
+                // additions against a baseline, never the executable recall — a
+                // LIKELY_LIBRARY verdict explains no LIBRARY and falsifies none
+                wave2 = !baselineRows.isEmpty()
+                        && "UNKNOWN".equals(baselineRows.getOrDefault(obf, Map.of())
+                        .getOrDefault("verdict", "UNKNOWN"));
+                if ("LIBRARY".equals(kind.name())) {
+                    e.wave2OnLibraryTruth++;
+                } else if ("APP".equals(kind.name())) {
+                    e.wave2OnAppTruth++;
+                }
                 if (wave2) {
                     e.wave2Additions++;
                 }
@@ -103,14 +111,9 @@ public final class MatchEvaluation {
             if ("LIBRARY".equals(verdict)) {
                 if (kind == MatchTruth.Kind.APP) {
                     e.falseLibraryOnApp++;
-                    if (wave2) {
-                        e.falseLibraryFromWave2++;
-                    }
                 } else if (kind == MatchTruth.Kind.LIBRARY) {
                     e.libraryRecallCurrent++;
-                    if (!wave2) {
-                        e.libraryRecallExcludingWave2++;
-                    }
+                    e.libraryRecallExcludingWave2++;
                 }
             }
             if (wave2) {
@@ -199,7 +202,12 @@ public final class MatchEvaluation {
         return libraryRecallCurrent;
     }
 
-    /** The LIBRARY verdicts on library truth outside the wave2 additions. */
+    /**
+     * The LIBRARY verdicts on library truth outside the wave2 additions: the executable
+     * recall of the plan section 6. Under the LIKELY_LIBRARY verdict of the stage 4 the
+     * wave joins no recall, so the count equals the current one — the accessor keeps the
+     * split the stage 1 shape spells.
+     */
     public long libraryRecallExcludingWave2() {
         return libraryRecallExcludingWave2;
     }
@@ -209,14 +217,29 @@ public final class MatchEvaluation {
         return falseLibraryOnApp;
     }
 
-    /** The false LIBRARY verdicts the wave2 additions brought. */
+    /**
+     * The false LIBRARY verdicts the wave2 additions brought: none under the
+     * LIKELY_LIBRARY verdict of the stage 4 — the experimental verdict is no executable
+     * LIBRARY, so the hard gate never moves because of the wave; the wave's own risk
+     * line is {@link #wave2OnAppTruth()}.
+     */
     public long falseLibraryFromWave2() {
         return falseLibraryFromWave2;
     }
 
-    /** The wave2 additions against the baseline. */
+    /** The wave2 additions against the baseline: the LIKELY_LIBRARY verdicts. */
     public long wave2Additions() {
         return wave2Additions;
+    }
+
+    /** The LIKELY_LIBRARY verdicts of the wave on the classes of library truth. */
+    public long wave2OnLibraryTruth() {
+        return wave2OnLibraryTruth;
+    }
+
+    /** The LIKELY_LIBRARY verdicts of the wave on the classes of application truth. */
+    public long wave2OnAppTruth() {
+        return wave2OnAppTruth;
     }
 
     /** The recall distribution of the wave2 additions: bucket to count. */

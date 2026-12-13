@@ -24,6 +24,13 @@ package annotate4j.classfile.manipulator.match;
  * non-overlapping explanation a contributor verdict needs for LIBRARY over MIXED (the
  * plan, appendix B).
  *
+ * <p><strong>The experimental wave</strong> (the stage 4, task 4.4; the plan decision
+ * D20) is the {@code wave2} flag, off by default: when the run turns it on, the classes
+ * the passes and the contributor analysis both left without a verdict are re-decided on
+ * a copy of these options under the wave thresholds {@code WAVE_MIN_R} 0.50, {@code
+ * WAVE_MIN_P} 0.08, {@code WAVE_MIN_RARE} 1, and the passing ones take the
+ * {@code LIKELY_LIBRARY} verdict — never LIBRARY, no name, no anchor.
+ *
  * <p>Every {@code with...} method returns a copy with one parameter changed — the
  * object itself never mutates, so a run keeps the options it started with and the
  * calibrations of {@code --rule} (the task 3.3) compose without side effects.
@@ -70,6 +77,23 @@ public final class MatchOptions {
     /** The safe default of the non-overlapping explanation a LIBRARY verdict asks. */
     public static final double DEFAULT_LIB_SHARE = 0.85;
 
+    /**
+     * The recall threshold of the experimental wave D20 (the stage 4, task 4.4): the
+     * candidate configuration of the plan — {@code minR} 0.50, {@code minRare} 1,
+     * {@code minP} 0.08 — applied on a copy of the options, never on the run itself.
+     * The checks of 2026-12-11 found the wave's own verdicts not safe enough for an
+     * executable LIBRARY (207 wave2 verdicts in the BEST5 prototype, 85 of them merged
+     * classes and 35 with R under 0.60), so the wave answers LIKELY_LIBRARY and is off
+     * by default.
+     */
+    public static final double WAVE_MIN_R = 0.50;
+    /** The precision threshold of the experimental wave: the winner must show something of its own. */
+    public static final double WAVE_MIN_P = 0.08;
+    /** The rare-match minimum of the experimental wave: one rare token is enough. */
+    public static final int WAVE_MIN_RARE = 1;
+    /** The safe default of the experimental wave: off (the plan decision D20). */
+    public static final boolean DEFAULT_WAVE2 = false;
+
     /** The safe profile of the implementation: the defaults above, one pass, anchors on. */
     public static final MatchOptions DEFAULTS = new MatchOptions();
 
@@ -89,19 +113,20 @@ public final class MatchOptions {
     private final double mixGap;
     private final int maxSources;
     private final double libShare;
+    private final boolean wave2;
 
     /** The safe defaults of the plan (D14): one pass over the local tokens, anchors on. */
     public MatchOptions() {
         this(DEFAULT_MIN_EVIDENCE, DEFAULT_MIN_R, DEFAULT_MIN_P, DEFAULT_MIN_RARE,
                 DEFAULT_GAP, DEFAULT_BETA, DEFAULT_ALT_R, DEFAULT_MAX_ALT, true, DEFAULT_PASSES,
                 DEFAULT_MIX_MIN_R, DEFAULT_MIX_MIN_P, DEFAULT_MIX_RARE, DEFAULT_MIX_GAP,
-                DEFAULT_MAX_SOURCES, DEFAULT_LIB_SHARE);
+                DEFAULT_MAX_SOURCES, DEFAULT_LIB_SHARE, DEFAULT_WAVE2);
     }
 
     private MatchOptions(int minEvidence, double minR, double minP, int minRare, double gap,
                          double beta, double altR, int maxAlt, boolean usePreservedNames,
                          int passes, double mixMinR, double mixMinP, int mixRare,
-                         double mixGap, int maxSources, double libShare) {
+                         double mixGap, int maxSources, double libShare, boolean wave2) {
         this.minEvidence = minEvidence;
         this.minR = minR;
         this.minP = minP;
@@ -118,6 +143,7 @@ public final class MatchOptions {
         this.mixGap = mixGap;
         this.maxSources = maxSources;
         this.libShare = libShare;
+        this.wave2 = wave2;
     }
 
     /** The smallest evidence weight a decision may stand on. */
@@ -200,116 +226,134 @@ public final class MatchOptions {
         return libShare;
     }
 
+    /**
+     * Whether the experimental wave D20 (the stage 4, task 4.4) runs: the classes the
+     * passes and the contributor analysis both left without a verdict are re-decided
+     * under the wave thresholds ({@code WAVE_MIN_R}/{@code WAVE_MIN_P}/{@code
+     * WAVE_MIN_RARE}) and the passing ones take the LIKELY_LIBRARY verdict — report
+     * only, off by default.
+     */
+    public boolean wave2() {
+        return wave2;
+    }
+
     /** A copy with another evidence minimum. */
     public MatchOptions withMinEvidence(int minEvidence) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another recall threshold. */
     public MatchOptions withMinR(double minR) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another precision threshold. */
     public MatchOptions withMinP(double minP) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another rare-match minimum. */
     public MatchOptions withMinRare(int minRare) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another gap. */
     public MatchOptions withGap(double gap) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another score exponent. */
     public MatchOptions withBeta(double beta) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another width of the alternatives band. */
     public MatchOptions withAltR(double altR) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another widest name list. */
     public MatchOptions withMaxAlt(int maxAlt) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with the pass 0 anchors turned off or on. */
     public MatchOptions withUsePreservedNames(boolean usePreservedNames) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another number of the passes. */
     public MatchOptions withPasses(int passes) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another recall threshold of a contributor step. */
     public MatchOptions withMixMinR(double mixMinR) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another precision threshold of a contributor step. */
     public MatchOptions withMixMinP(double mixMinP) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another rare minimum of a contributor step. */
     public MatchOptions withMixRare(int mixRare) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another rival gap of a contributor step. */
     public MatchOptions withMixGap(double mixGap) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another widest list of the sources. */
     public MatchOptions withMaxSources(int maxSources) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
     }
 
     /** A copy with another LIBRARY share of the contributor verdict. */
     public MatchOptions withLibShare(double libShare) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
                 usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
-                libShare);
+                libShare, wave2);
+    }
+
+    /** A copy with the experimental wave turned on or off (the task 4.4, off by default). */
+    public MatchOptions withWave2(boolean wave2) {
+        return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare, wave2);
     }
 
     /**
@@ -356,6 +400,7 @@ public final class MatchOptions {
                 case "mixGap" -> out.withMixGap(doubleValue(key, value));
                 case "maxSources" -> out.withMaxSources(intValue(key, value));
                 case "libShare" -> out.withLibShare(doubleValue(key, value));
+                case "wave2" -> out.withWave2(booleanValue(key, value));
                 default -> throw new IllegalArgumentException("the rule key \"" + key
                         + "\" names no parameter of MatchOptions");
             };
@@ -399,7 +444,7 @@ public final class MatchOptions {
      *
      * @return for the defaults {@code minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;
      * beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6;mixMinR=0.35;
-     * mixMinP=0.20;mixRare=2;mixGap=0.15;maxSources=6;libShare=0.85}
+     * mixMinP=0.20;mixRare=2;mixGap=0.15;maxSources=6;libShare=0.85;wave2=false}
      */
     public String serialize() {
         return "minEvidence=" + minEvidence
@@ -417,7 +462,8 @@ public final class MatchOptions {
                 + ";mixRare=" + mixRare
                 + ";mixGap=" + fixed(mixGap)
                 + ";maxSources=" + maxSources
-                + ";libShare=" + fixed(libShare);
+                + ";libShare=" + fixed(libShare)
+                + ";wave2=" + wave2;
     }
 
     @Override

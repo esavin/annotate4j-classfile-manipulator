@@ -56,6 +56,14 @@ public final class MatchResult {
         APP,
         /** The sources of the class argue about the kind or leave too much unexplained. */
         MIXED,
+        /**
+         * The experimental verdict of the weakened wave (the stage 4, task 4.4; the plan
+         * decision D20): the loosened thresholds explain the class by a library, but the
+         * proof is not one an executable verdict may stand on — the name is not given
+         * out, the class anchors nothing, no rename and no {@code --split} follow it,
+         * and its recall is published as a separate line, never inside 6.1.
+         */
+        LIKELY_LIBRARY,
         /** No verdict: no compatible candidate, a fired threshold or a kind argument. */
         UNKNOWN
     }

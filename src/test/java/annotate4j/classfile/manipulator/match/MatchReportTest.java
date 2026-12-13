@@ -75,7 +75,7 @@ public class MatchReportTest {
                 MatchProblem.WEAK_EVIDENCE, 0, false, 0, 0, 0, 3.0));
         MatchReport report = new MatchReport(result(classes, Map.of()), null);
         Assert.assertEquals(report.verdictsLine(),
-                "verdicts: LIBRARY 1, APP 0, MIXED 1, UNKNOWN 1",
+                "verdicts: LIBRARY 1, APP 0, MIXED 1, UNKNOWN 1, LIKELY_LIBRARY 0",
                 "the contributor verdict of the task 4.2 stands in the counters");
         Assert.assertEquals(report.problemsLine(), "problems: M-PARTIAL 1, M-WEAK-EVIDENCE 1",
                 "M-PARTIAL joins the census of the reasons");
@@ -213,7 +213,7 @@ public class MatchReportTest {
         classes.put("a/rare", match("a/rare", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
                 MatchProblem.RARE, 0, false, 0.9, 1.0, 1, 6.5));
         MatchReport report = new MatchReport(result(classes, Map.of("kept/N", "kept/N")), null);
-        Assert.assertEquals(report.verdictsLine(), "verdicts: LIBRARY 1, APP 1, MIXED 0, UNKNOWN 3",
+        Assert.assertEquals(report.verdictsLine(), "verdicts: LIBRARY 1, APP 1, MIXED 0, UNKNOWN 3, LIKELY_LIBRARY 0",
                 "the contributor verdict of the task 4.2 stands in the counters, here zero");
         Assert.assertEquals(report.problemsLine(),
                 "problems: M-WEAK-EVIDENCE 2, M-RARE 1",
@@ -327,6 +327,42 @@ public class MatchReportTest {
         Assert.assertEquals(report.row(none),
                 "a/o\tUNKNOWN\tnone\t\t\t\tM-NO-CANDIDATE\t",
                 "no explanation at all: the none kind");
+    }
+
+    // ----------------------------------------------- the experimental wave (4.4)
+
+    public void theVerdictsLineCountsTheLikelyLibrary() {
+        Map<String, MatchResult.ClassMatch> classes = new TreeMap<>();
+        classes.put("a/lib", match("a/lib", MatchResult.Verdict.LIBRARY, List.of("lib/X"),
+                List.of("lib/X"), "", 0, false, 1.0, 1.0, 2, 7.0));
+        classes.put("a/likely", match("a/likely", MatchResult.Verdict.LIKELY_LIBRARY,
+                List.of(), List.of(), "", 0, false, 0.52, 0.4, 1, 6.5));
+        classes.put("a/unk", match("a/unk", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                MatchProblem.WEAK_EVIDENCE, 0, false, 0, 0, 0, 3.0));
+        MatchReport report = new MatchReport(result(classes, Map.of()), null);
+        Assert.assertEquals(report.verdictsLine(),
+                "verdicts: LIBRARY 1, APP 0, MIXED 0, UNKNOWN 1, LIKELY_LIBRARY 1",
+                "the experimental verdict of the wave stands in the counters");
+        Assert.assertEquals(report.row(classes.get("a/likely")),
+                "a/likely\tLIKELY_LIBRARY\tverdict\t\t\t\t0,52/0,40/1/0\t",
+                "the wave row: no name, no band, the numbers of the wave decision");
+    }
+
+    public void theWave2LineSpellsTheStateAndTheCount() {
+        Map<String, MatchResult.ClassMatch> off = new TreeMap<>();
+        off.put("a/unk", match("a/unk", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                MatchProblem.WEAK_EVIDENCE, 0, false, 0, 0, 0, 3.0));
+        Assert.assertEquals(new MatchReport(result(off, Map.of()), null).wave2Line(),
+                "wave2: off", "the default run carries no wave");
+        Map<String, MatchResult.ClassMatch> on = new TreeMap<>();
+        on.put("a/likely", match("a/likely", MatchResult.Verdict.LIKELY_LIBRARY,
+                List.of(), List.of(), "", 0, false, 0.52, 0.4, 1, 6.5));
+        on.put("a/likely2", match("a/likely2", MatchResult.Verdict.LIKELY_LIBRARY,
+                List.of(), List.of(), "", 0, false, 0.55, 0.3, 1, 6.5));
+        MatchReport waved = new MatchReport(new MatchResult(new TreeMap<>(on), new TreeMap<>(),
+                MatchOptions.parse("wave2=true")), null);
+        Assert.assertEquals(waved.wave2Line(), "wave2: 2 LIKELY_LIBRARY",
+                "the summary publishes the count of the wave on its own line");
     }
 
     // ---------------------------------------------------------------- helpers

@@ -205,6 +205,7 @@ public final class KnownMatch {
         summary.append(report.problemsLine()).append('\n');
         summary.append(report.anchorsLine()).append('\n');
         summary.append(report.twinsLine()).append('\n');
+        summary.append(report.wave2Line()).append('\n');
         summary.append("report: ").append(options.report.toAbsolutePath()).append('\n');
         int failures = 0;
         if (options.expectMapping) {

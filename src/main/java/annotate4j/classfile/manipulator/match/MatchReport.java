@@ -100,7 +100,12 @@ public final class MatchReport {
 
     /** One row of the TSV for one class of the input. */
     public String row(MatchResult.ClassMatch match) {
-        List<String> names = match.names().isEmpty() ? match.alternatives() : match.names();
+        // the alternatives stay in the names cell of a verdict-only row (the decision D7)
+        // — but the LIKELY_LIBRARY row of the wave (the task 4.4) publishes no band: the
+        // names at the loosened thresholds are the guesses the plan refuses
+        boolean band = match.verdict() != MatchResult.Verdict.LIKELY_LIBRARY;
+        List<String> names = match.names().isEmpty() && band
+                ? match.alternatives() : match.names();
         MatchTruth.ClassTruth t = truth == null ? null : truth.of(match.obf());
         return String.join("\t",
                 match.obf(),
@@ -155,25 +160,29 @@ public final class MatchReport {
     }
 
     /**
-     * The verdict counters: {@code verdicts: LIBRARY 12, APP 3, MIXED 2, UNKNOWN 41} —
-     * MIXED being the contributor verdict of the task 4.2, a verdict all the same, only
-     * not one a split or a rename may follow.
+     * The verdict counters: {@code verdicts: LIBRARY 12, APP 3, MIXED 2, UNKNOWN 41,
+     * LIKELY_LIBRARY 3} — MIXED being the contributor verdict of the task 4.2, a verdict
+     * all the same, only not one a split or a rename may follow; LIKELY_LIBRARY the
+     * experimental verdict of the wave (the task 4.4), which under the safe default
+     * stands at zero.
      */
     public String verdictsLine() {
         int library = 0;
         int app = 0;
         int mixed = 0;
         int unknown = 0;
+        int likely = 0;
         for (MatchResult.ClassMatch match : result.classes().values()) {
             switch (match.verdict()) {
                 case LIBRARY -> library++;
                 case APP -> app++;
                 case MIXED -> mixed++;
+                case LIKELY_LIBRARY -> likely++;
                 case UNKNOWN -> unknown++;
             }
         }
         return "verdicts: LIBRARY " + library + ", APP " + app + ", MIXED " + mixed
-                + ", UNKNOWN " + unknown;
+                + ", UNKNOWN " + unknown + ", LIKELY_LIBRARY " + likely;
     }
 
     /**
@@ -222,7 +231,9 @@ public final class MatchReport {
         return out.append(')').toString();
     }
 
-    /** The twin groups of the decision D7: {@code twins: 2 classes in 1 group}. */
+    /**
+     * The twin groups of the decision D7: {@code twins: 2 classes in 1 group}.
+     */
     public String twinsLine() {
         int classes = 0;
         TreeSet<Integer> groups = new TreeSet<>();
@@ -234,6 +245,20 @@ public final class MatchReport {
         }
         return "twins: " + classes + " classes in " + groups.size()
                 + (groups.size() == 1 ? " group" : " groups");
+    }
+
+    /**
+     * The experimental wave of the task 4.4: the state of the flag and the count of its
+     * verdicts on their own summary line — {@code wave2: off} under the safe default,
+     * {@code wave2: 3 LIKELY_LIBRARY} when the run turned the wave on.
+     */
+    public String wave2Line() {
+        if (!result.options().wave2()) {
+            return "wave2: off";
+        }
+        long count = result.classes().values().stream()
+                .filter(match -> match.verdict() == MatchResult.Verdict.LIKELY_LIBRARY).count();
+        return "wave2: " + count + " LIKELY_LIBRARY";
     }
 
     /** The effective options of the run: {@code rules: minEvidence=5;minR=0.60;...}. */

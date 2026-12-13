@@ -95,15 +95,38 @@ public class MatchEvaluationTest {
     }
 
     public void wave2ComesFromTheBaseline() throws Exception {
-        MatchEvaluation evaluation = MatchEvaluation.evaluate(text(REPORT), truth(), text(BASELINE));
+        // the stage 4 reading: the wave answers LIKELY_LIBRARY, so the additions against
+        // the baseline are the LIKELY_LIBRARY verdicts the baseline held UNKNOWN — not
+        // the executable LIBRARY, whose recall the wave never joins
+        String report = String.join("\n",
+                header(),
+                "a/a\tLIBRARY\tfull\tlib/renamed/One\t2\tLIBRARY\t0,90/0,80/5/1\t[]",
+                "a/d\tLIKELY_LIBRARY\tverdict\t\t5\tLIBRARY\t0,52/0,30/1/0\t[]",
+                "a/e\tLIKELY_LIBRARY\tverdict\t\t5\tAPP\t0,55/0,25/1/0\t[]",
+                "");
+        String baseline = String.join("\n",
+                header(),
+                "a/a\tLIBRARY\tfull\tlib/renamed/One\t2\tLIBRARY\t0,90/0,80/5/1\t[]",
+                "a/d\tUNKNOWN\tnone\t\t5\tLIBRARY\tM-RECALL 0,52/0,30/1/0\t[]",
+                "a/e\tUNKNOWN\tnone\t\t5\tAPP\tM-RECALL 0,55/0,25/1/0\t[]",
+                "");
+        MatchEvaluation evaluation = MatchEvaluation.evaluate(text(report), truth(),
+                text(baseline));
         Assert.assertEquals(evaluation.wave2Additions(), 2,
-                "a/d and a/e got their verdicts against an UNKNOWN baseline");
-        Assert.assertEquals(evaluation.falseLibraryFromWave2(), 1,
-                "a/e is one of the two additions and a false one");
+                "a/d and a/e took the LIKELY_LIBRARY verdict against the UNKNOWN baseline");
+        Assert.assertEquals(evaluation.wave2OnLibraryTruth(), 1, "a/d");
+        Assert.assertEquals(evaluation.wave2OnAppTruth(), 1, "a/e");
+        Assert.assertEquals(evaluation.falseLibraryFromWave2(), 0,
+                "the experimental verdict is no executable LIBRARY: the hard gate counts"
+                        + " none of it");
+        Assert.assertEquals(evaluation.libraryRecallCurrent(), 1,
+                "LIKELY_LIBRARY is not recall: only a/a explains the library truth"
+                        + " executably");
         Assert.assertEquals(evaluation.libraryRecallExcludingWave2(), 1,
-                "a/d was unknown in the baseline, so only a/a stays in the count");
-        Assert.assertEquals(evaluation.libraryRecallCurrent(), 2);
-        Assert.assertEquals(evaluation.wave2RecallBuckets(), Map.of("0.70-0.81", 2L));
+                "the executable recall is the same with the wave counted or excluded");
+        Assert.assertEquals(evaluation.wave2RecallBuckets(), Map.of("0.50-0.60", 2L),
+                "the R distribution of the additions reads the stats cell");
+        Assert.assertEquals(evaluation.confusion().get("APP").get("LIKELY_LIBRARY"), 1L);
     }
 
     public void mixedIsNeitherRecallNorFalse() throws Exception {
@@ -150,6 +173,19 @@ public class MatchEvaluationTest {
         Assert.assertEquals(evaluation.sourceRows(), 1,
                 "the source metrics still read the names cell, which only the full row fills");
     }
+
+
+    public void theWaveOffAgainstTheBaselineCountsNothing() throws Exception {
+        // the report of the default run against the same baseline: no LIKELY_LIBRARY, no
+        // additions — the wave line of the summary stays at zero
+        MatchEvaluation evaluation = MatchEvaluation.evaluate(text(REPORT), truth(),
+                text(BASELINE));
+        Assert.assertEquals(evaluation.wave2Additions(), 0);
+        Assert.assertEquals(evaluation.wave2OnLibraryTruth(), 0);
+        Assert.assertEquals(evaluation.wave2OnAppTruth(), 0);
+    }
+
+
 
     private static Path text(String text) throws IOException {
         Path file = Files.createTempDirectory("eval-report").resolve("report.tsv");

@@ -284,6 +284,38 @@ public class KnownMatchTest {
                 "the summary spells the overrides: " + out);
     }
 
+    public void theWave2RuleMarksTheHeldBackClassLikelyLibrary() throws Exception {
+        // the experimental wave of the task 4.4, off by default: the same command line
+        // with --rule wave2=true re-decides the class the safe thresholds held back and
+        // marks it LIKELY_LIBRARY — no name, no kind=full, and the summary carries the
+        // count on its own line; without the key the row stays UNKNOWN (pinned above)
+        Path plain = Files.createTempDirectory("known-match").resolve("plain.tsv");
+        new KnownMatch().run(new String[]{"--known", libBase.toString(),
+                "--report", plain.toString(), matchInput.toString()},
+                new PrintStream(OutputStreamNull.INSTANCE));
+        Assert.assertFalse(Files.readString(plain, StandardCharsets.UTF_8)
+                        .contains("LIKELY_LIBRARY"),
+                "the default run gives no LIKELY_LIBRARY anywhere");
+        Path waved = Files.createTempDirectory("known-match").resolve("waved.tsv");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int exitCode = new KnownMatch().run(new String[]{
+                "--known", libBase.toString(), "--rule", "wave2=true",
+                "--report", waved.toString(), matchInput.toString()},
+                new PrintStream(out, true, StandardCharsets.UTF_8));
+        Assert.assertEquals(exitCode, 0);
+        List<String> lines = Files.readAllLines(waved, StandardCharsets.UTF_8);
+        Assert.assertTrue(lines.contains("a/RcLike\tLIKELY_LIBRARY\tverdict\t\t\t\t0,50/1,00/1/1\t"),
+                "the wave verdict with its numbers and no name: " + lines);
+        Assert.assertEquals(lines.stream().filter(line -> line.contains("a/Greeter")).findFirst()
+                        .orElse(""),
+                "a/Greeter\tLIBRARY\tfull\tlib/greeter/Greeter\t\t\t1,00/1,00/2/1\t",
+                "the pass decision of the neighbour is untouched");
+        String summary = out.toString(StandardCharsets.UTF_8);
+        Assert.assertTrue(summary.contains("wave2=true"), "the rules line spells the key: " + summary);
+        Assert.assertTrue(summary.contains("wave2: 1 LIKELY_LIBRARY"),
+                "the summary publishes the wave count on its own line: " + summary);
+    }
+
     public void expectMappingEvaluatesTheOwnReport() throws Exception {
         Path report = Files.createTempDirectory("known-match").resolve("match-report.tsv");
         Path mapping = Files.createTempDirectory("known-match").resolve("mapping.txt");
