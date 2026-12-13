@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +74,18 @@ import java.util.stream.Stream;
  * the build is deterministic — the sources in the order they were added, the walk of a
  * directory sorted, the postings sorted.
  *
+ * <p><strong>The relational reads (the stage 4).</strong> In the same pass that reads
+ * the fingerprint of a variant the builder reads its {@code ClassRelations} over the
+ * whole set of the names of the base, merges them per binary name into the name-level
+ * {@link MatchIndexes} ({@link #relationalIndexes()}), and spells the relational tokens
+ * {@code F}/{@code B}/{@code BC}/{@code SUB} of every variant through the
+ * {@code AnchorResolver} with the identity map of the base — the name of every base
+ * class stands for itself. The tokens join the same document frequencies, the same
+ * postings and the same weight rule as the local ones (they never collide with them),
+ * so their {@code df} is their own; the local weights stay where the stage 3 put them,
+ * and {@link KnownVariant#fullWeight()} adds the relational weight to the local one for
+ * the candidate side of the relational passes.
+ *
  * @author Eugene Savin
  */
 public final class KnownIndex {
@@ -116,9 +129,20 @@ public final class KnownIndex {
         private final Fingerprint fingerprint;
         private final double weight;
         private final int sequence;
+        private final ClassRelations relations;
+        private final List<String> relationalTokens;
+        private final double relationalWeight;
 
         KnownVariant(String name, SourceKind kind, Path artifact, String origin, int version,
                      Fingerprint fingerprint, double weight, int sequence) {
+            this(name, kind, artifact, origin, version, fingerprint, weight, sequence,
+                    null, List.of(), 0.0);
+        }
+
+        KnownVariant(String name, SourceKind kind, Path artifact, String origin, int version,
+                     Fingerprint fingerprint, double weight, int sequence,
+                     ClassRelations relations, List<String> relationalTokens,
+                     double relationalWeight) {
             this.name = name;
             this.kind = kind;
             this.artifact = artifact;
@@ -127,6 +151,48 @@ public final class KnownIndex {
             this.fingerprint = fingerprint;
             this.weight = weight;
             this.sequence = sequence;
+            this.relations = relations;
+            this.relationalTokens = relationalTokens;
+            this.relationalWeight = relationalWeight;
+        }
+
+        /**
+         * The relational read of the variant (the stage 4): the internal supertypes, the
+         * creating/casting class references and the member references with the owners of
+         * the base — the facts the local tokens never spell, read in the same pass as the
+         * fingerprint, over the whole set of the names of the base.
+         */
+        public ClassRelations relations() {
+            return relations;
+        }
+
+        /**
+         * The relational tokens of the variant (the stage 4): the {@code F}/{@code B}/
+         * {@code BC}/{@code SUB} tokens the {@code AnchorResolver} spells with the
+         * identity map of the base — the name of every base class stands for itself —
+         * sorted, a repeated one repeated. The multiplicity counts into
+         * {@link #relationalWeight()} capped at {@link #CAP}, like the local tokens do.
+         */
+        public List<String> relationalTokens() {
+            return relationalTokens;
+        }
+
+        /**
+         * The weight of the relational tokens of the variant: every distinct token
+         * counted with its multiplicity capped at {@link #CAP} and weighed by
+         * {@link #weight(String)} — the same rule the local weight follows.
+         */
+        public double relationalWeight() {
+            return relationalWeight;
+        }
+
+        /**
+         * The whole weight of the variant: the local weight plus the relational one —
+         * the denominator of the precision once the relational tokens join the
+         * candidate side (the pass 2 and on).
+         */
+        public double fullWeight() {
+            return weight + relationalWeight;
         }
 
         /** The binary name, slash form, as {@code this_class} spells it. */
@@ -316,16 +382,21 @@ public final class KnownIndex {
     private final Map<String, List<KnownVariant>> postings;
     private final List<String> kindConflictNames;
     private final List<Diagnostic> diagnostics;
+    private final Fingerprinter fingerprinter;
+    private final MatchIndexes relationalIndexes;
 
     private KnownIndex(Map<String, List<KnownVariant>> byName, List<KnownVariant> variants,
                        Map<String, Integer> df, Map<String, List<KnownVariant>> postings,
-                       List<String> kindConflictNames, List<Diagnostic> diagnostics) {
+                       List<String> kindConflictNames, List<Diagnostic> diagnostics,
+                       Fingerprinter fingerprinter, MatchIndexes relationalIndexes) {
         this.byName = byName;
         this.variants = variants;
         this.df = df;
         this.postings = postings;
         this.kindConflictNames = kindConflictNames;
         this.diagnostics = diagnostics;
+        this.fingerprinter = fingerprinter;
+        this.relationalIndexes = relationalIndexes;
     }
 
     /** Every binary name of the base, sorted. */
@@ -405,6 +476,27 @@ public final class KnownIndex {
     /** Every diagnostic the build collected, in the order it was collected. */
     public List<Diagnostic> diagnostics() {
         return diagnostics;
+    }
+
+    /**
+     * The fingerprinter the base was read with: the platform names it holds shape the
+     * {@code D} tokens of the base and the member names of the relational tokens — the
+     * resolver of the anchors over the input must keep the same set, which is why the
+     * matcher reads it here.
+     */
+    public Fingerprinter fingerprinter() {
+        return fingerprinter;
+    }
+
+    /**
+     * The relational indexes of the base (the stage 4): the owner → referencers, class →
+     * creators/casters and supertype → subtypes indexes over the whole set of the names
+     * of the base, built in the same run that reads the base. The relational tokens of
+     * the variants stand on the variants themselves; these indexes answer the name-level
+     * questions of the contributor analysis.
+     */
+    public MatchIndexes relationalIndexes() {
+        return relationalIndexes;
     }
 
     // ------------------------------------------------------------------ the reading
@@ -582,43 +674,88 @@ public final class KnownIndex {
     // ------------------------------------------------------------------ the freezing
 
     /**
-     * Fingerprints every read class over the whole set of the names of the base — a
-     * class of the base is external to a fingerprint only when no variant of the base
-     * holds it — counts the document frequencies and builds the weights, the variant
-     * weights and the postings. The model of every class is dropped as soon as its
-     * fingerprint stands, so the build never holds two copies of the base.
+     * Reads every class of the base three times over: the fingerprints <em>and</em> the
+     * relational reads over the whole set of the names of the base (the models dropped
+     * as soon as both stand), then the relational tokens of every variant through the
+     * {@code AnchorResolver} with the identity map of the base, then the weights and the
+     * postings over the local and the relational tokens together. The relational tokens
+     * join the same document frequencies and the same postings as the local ones — a
+     * relational token never collides with a local one ({@code BC}/{@code SUB}/{@code B}
+     * spell no local shape, and an anchored {@code F} carries the descriptor shape
+     * {@code L*;} a real descriptor never is) — so their {@code df} is their own and the
+     * weights of the local tokens stay where the stage 3 put them.
      */
     private static KnownIndex freeze(Read read, Fingerprinter fingerprinter) {
-        // pass one: the fingerprints over the whole universe, the models dropped, the df
+        // pass one: the fingerprints and the relational reads in one walk over the whole
+        // universe, the models dropped, the df of the local tokens
         List<KnownVariant> variants = new ArrayList<>(read.raws.size());
-        Map<String, Integer> df = new TreeMap<>();
+        Map<String, Integer> df = new HashMap<>();
+        Map<String, List<ClassRelations>> relationsByName = new TreeMap<>();
         for (Raw raw : read.raws) {
-            Fingerprint fingerprint = fingerprinter.fingerprint(raw.model, read.universe);
+            Fingerprinter.Read facts = fingerprinter.read(raw.model, read.universe);
+            Fingerprint fingerprint = facts.fingerprint();
+            ClassRelations relations = facts.relations();
             raw.model = null;
             variants.add(new KnownVariant(raw.name, raw.kind, raw.artifact, raw.origin,
-                    raw.version, fingerprint, 0.0, raw.sequence));
+                    raw.version, fingerprint, 0.0, raw.sequence, relations, List.of(), 0.0));
+            relationsByName.computeIfAbsent(raw.name, key -> new ArrayList<>()).add(relations);
             for (String token : new TreeSet<>(fingerprint.tokens())) {
                 df.merge(token, 1, Integer::sum);
             }
         }
-        // pass two: the weights, which need the df of the whole base
+        // the relational tokens: the resolver with the identity map of the base — the
+        // name of every base class stands for itself; the back links are the name-level
+        // facts of the indexes, the own references the read of the variant
+        MatchIndexes baseIndexes = MatchIndexes.ofRelations(mergedRelations(relationsByName));
+        AnchorResolver resolver = new AnchorResolver(fingerprinter.platformNames());
+        Map<String, String> identity = new TreeMap<>();
+        for (String name : read.universe) {
+            identity.put(name, name);
+        }
+        Map<String, String> pool = new HashMap<>();
+        List<List<String>> relationalByVariant = new ArrayList<>(variants.size());
+        for (KnownVariant variant : variants) {
+            List<String> tokens = new ArrayList<>(resolver.tokens(variant.name(),
+                    variant.relations(), identity, baseIndexes));
+            List<String> canonical = new ArrayList<>(tokens.size());
+            for (String token : tokens) {
+                String pooled = pool.putIfAbsent(token, token);
+                canonical.add(pooled == null ? token : pooled);
+            }
+            for (String token : new TreeSet<>(canonical)) {
+                df.merge(token, 1, Integer::sum);
+            }
+            relationalByVariant.add(List.copyOf(canonical));
+        }
+        // pass two: the weights, which need the df of the whole base, local and relational
         List<KnownVariant> weighted = new ArrayList<>(variants.size());
         Map<String, List<KnownVariant>> byName = new TreeMap<>();
-        for (KnownVariant variant : variants) {
+        for (int i = 0; i < variants.size(); i++) {
+            KnownVariant variant = variants.get(i);
+            List<String> relational = relationalByVariant.get(i);
             double weight = 0.0;
             Fingerprint fingerprint = variant.fingerprint();
             for (String token : new TreeSet<>(fingerprint.tokens())) {
                 weight += Math.min(fingerprint.count(token), CAP) * weightOf(token, df, variants.size());
             }
+            double relationalWeight = 0.0;
+            for (Map.Entry<String, Integer> token : counts(relational).entrySet()) {
+                relationalWeight += Math.min(token.getValue(), CAP)
+                        * weightOf(token.getKey(), df, variants.size());
+            }
             KnownVariant done = new KnownVariant(variant.name(), variant.kind(), variant.artifact(),
-                    variant.origin(), variant.version(), fingerprint, weight, variant.sequence);
+                    variant.origin(), variant.version(), fingerprint, weight, variant.sequence,
+                    variant.relations(), relational, relationalWeight);
             weighted.add(done);
             byName.computeIfAbsent(done.name(), key -> new ArrayList<>()).add(done);
         }
-        // the postings: token → the variants holding it, the common tokens left out
-        Map<String, List<KnownVariant>> postings = new TreeMap<>();
+        // the postings: token → the variants holding it, the common tokens left out; the
+        // local and the relational tokens share one index
+        Map<String, List<KnownVariant>> postings = new HashMap<>();
         for (KnownVariant variant : weighted) {
-            for (String token : new TreeSet<>(variant.fingerprint().tokens())) {
+            Set<String> held = new TreeSet<>(variant.fingerprint().tokens());
+            held.addAll(variant.relationalTokens());
+            for (String token : held) {
                 if (df.get(token) <= DF_MAX) {
                     postings.computeIfAbsent(token, key -> new ArrayList<>()).add(variant);
                 }
@@ -651,7 +788,35 @@ public final class KnownIndex {
                 Collections.unmodifiableMap(df),
                 Collections.unmodifiableMap(postings),
                 Collections.unmodifiableList(conflicts),
-                Collections.unmodifiableList(read.diagnostics));
+                Collections.unmodifiableList(read.diagnostics),
+                fingerprinter, baseIndexes);
+    }
+
+    /** The relations of one name merged over its variants, in the order they were read. */
+    private static Map<String, ClassRelations> mergedRelations(
+            Map<String, List<ClassRelations>> relationsByName) {
+        Map<String, ClassRelations> out = new TreeMap<>();
+        for (Map.Entry<String, List<ClassRelations>> entry : relationsByName.entrySet()) {
+            List<String> supertypes = new ArrayList<>();
+            List<ClassRelations.ClassRef> classRefs = new ArrayList<>();
+            List<ClassRelations.MemberRef> memberRefs = new ArrayList<>();
+            for (ClassRelations read : entry.getValue()) {
+                supertypes.addAll(read.internalSupertypes());
+                classRefs.addAll(read.classRefs());
+                memberRefs.addAll(read.memberRefs());
+            }
+            out.put(entry.getKey(), new ClassRelations(supertypes, classRefs, memberRefs));
+        }
+        return out;
+    }
+
+    /** The counted form of a token list: every distinct token with its multiplicity. */
+    private static Map<String, Integer> counts(List<String> tokens) {
+        Map<String, Integer> counts = new TreeMap<>();
+        for (String token : tokens) {
+            counts.merge(token, 1, Integer::sum);
+        }
+        return counts;
     }
 
     /** The weight of a token over the counted df: ln(N / max(1, df)) — the df=0 policy. */

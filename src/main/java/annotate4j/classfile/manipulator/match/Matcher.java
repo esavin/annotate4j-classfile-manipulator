@@ -12,16 +12,18 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * The matcher of the known-class match (stage 3, task 3.2): the pass 0 and the pass 1 of
- * the plan section 4.5 over the local tokens of the fingerprints — the relational passes
- * 2..K with the anchored {@code F}/{@code B}/{@code BC}/{@code SUB} tokens, the
- * {@code ContributorRules} and the weakened wave are the stage 4.
+ * The matcher of the known-class match (stage 3, task 3.2; the relational passes of the
+ * stage 4, task 4.1): the pass 0 of the plan section 4.5 binds the anchors, the pass 1
+ * ranks every class still without a verdict over its local tokens, and the passes
+ * 2..K — at most {@link MatchOptions#passes()} of them — add the anchored relational
+ * tokens {@code F}/{@code B}/{@code BC}/{@code SUB} to both sides of the comparison,
+ * growing the anchor map after every pass.
  *
  * <p><strong>The pass 0.</strong> A class of the input whose binary name the base holds
  * has kept its name: it becomes an anchor, takes the verdict with its own name — the
  * kind by the variants of the name in the base, APP when any variant of the name stands
- * in an APP source — and lends its name to the map the {@code AnchorResolver} of the
- * stage 4 takes (here obfuscated name = original name). With
+ * in an APP source — and lends its name to the map the {@code AnchorResolver} takes
+ * (here obfuscated name = original name). With
  * {@link MatchOptions#usePreservedNames()} false the pass 0 binds nothing.
  *
  * <p><strong>The pass 1.</strong> For every class still without a verdict the evidence is
@@ -33,6 +35,17 @@ import java.util.TreeSet;
  * evidence explains — matched weight over the weight of the variant, candidate side. The
  * ranking is {@code score = R × P^beta}, equalities broken score → R → P → binary name
  * (then origin, version and read order, the order of the variants of one name).
+ *
+ * <p><strong>The relational passes 2..K.</strong> The evidence of a class gains the
+ * tokens the {@code AnchorResolver} spells for the anchors bound <em>so far</em> — the
+ * pass 0 anchors and every full verdict the previous passes named — and the candidate
+ * side gains the relational tokens the base computed for every variant with the identity
+ * map of its own names. Both sides of every share grow the same way: R keeps the shape
+ * «matched weight over the whole weight of the input side» (local and relational
+ * together), P the shape «matched weight over the whole weight of the variant» (its
+ * {@link KnownIndex.KnownVariant#fullWeight() full weight}); the chosen reading of the
+ * task — symmetric. A pass without anchors adds no relational token anywhere, and an
+ * empty base index leaves the candidate side local.
  *
  * <p><strong>The compatibility filter</strong> is a veto, never a proof: the kind must
  * match (interface, annotation, enum, class), the input may hold at most one method and
@@ -55,17 +68,26 @@ import java.util.TreeSet;
  * the winner. The name comes out of the band only when its names share one package and
  * fit in {@code maxAlt}; otherwise the verdict stands and the name does not.
  *
- * <p><strong>First the twins, then the uniqueness.</strong> Classes of the input with
- * equal fingerprints — therefore equal candidates, equal scores and one band — form a
- * twin group (the decision D7) before the rule «one source — one class of the input»:
- * the group keeps its verdict and its list of alternatives, but no true name is given
- * out inside it. Then the uniqueness: every awarded name is claimed by its class, the
- * twin groups claim the winners of their members and the anchors claim their own names.
- * A name claimed by an anchor or by a twin group is out of reach for a singleton; among
- * singletons the best score keeps the name (score → R → P → the name of the claimant,
- * the plan tie-break with the claimant in the last place, as all of them claim one and
- * the same binary name) and the rest take {@code M-TAKEN} — the verdict and the numbers
- * stay, the name does not.
+ * <p><strong>First the twins, then the uniqueness — inside every pass.</strong> Classes
+ * of the input with equal fingerprints — therefore equal candidates, equal scores and
+ * one band — form a twin group (the decision D7) before the rule «one source — one class
+ * of the input» speaks: the group keeps its verdict and its list of alternatives, but no
+ * true name is given out inside it. Then the uniqueness: every anchor claims its
+ * <em>original</em> name — the name of a pass 0 anchor is the class itself, the name of
+ * a grown anchor the first element of {@code names()} — and holds it against every
+ * singleton; among the singletons the best score keeps the name (score → R → P → the
+ * name of the claimant, the plan tie-break with the claimant in the last place, as all
+ * of them claim one and the same binary name) and the rest take {@code M-TAKEN} — the
+ * verdict and the numbers stay, the name does not.
+ *
+ * <p><strong>The growth of the anchors and the stop.</strong> After a pass whose next
+ * pass will read the map, every full verdict with an awarded name — the band shares one
+ * package and fits in {@code maxAlt}, so the name is proven — becomes an anchor:
+ * obfuscated name → the first element of {@code names()}. A verdict without a name, a
+ * twin and a lost uniqueness anchor nothing. The run stops when a pass adds no new full
+ * verdict — no new anchor — or after {@link MatchOptions#passes()} passes. A class
+ * decided by an earlier pass keeps its row with its numbers; its name is protected by
+ * the anchor claim of every later pass.
  *
  * @author Eugene Savin
  */
@@ -77,6 +99,10 @@ public final class Matcher {
     private final Map<String, Double> weights = new HashMap<>();
     /** The facts of a variant the compatibility filter reads, counted once per variant. */
     private final Map<KnownIndex.KnownVariant, VariantFacts> facts = new HashMap<>();
+    /** The facts of a variant with its relational tokens, counted once per variant. */
+    private final Map<KnownIndex.KnownVariant, VariantFacts> fullFacts = new HashMap<>();
+    /** The resolver of the anchors: the platform names of the base, both sides one set. */
+    private final AnchorResolver resolver;
 
     /**
      * A matcher over one built base.
@@ -87,13 +113,14 @@ public final class Matcher {
     public Matcher(KnownIndex index, MatchOptions options) {
         this.index = Objects.requireNonNull(index, "index");
         this.options = Objects.requireNonNull(options, "options");
+        this.resolver = new AnchorResolver(index.fingerprinter().platformNames());
     }
 
     /**
-     * Matches the classes of the input against the base. The fingerprints are the ones
-     * the {@code Fingerprinter} read over the whole set of the names of the input — the
-     * same read the base was built with, so a class of the input is external to a token
-     * exactly when it is no class of the input.
+     * Matches the classes of the input against the base over the local tokens alone —
+     * the pass 0 and one pass, the local baseline of the stage 3. The relational passes
+     * need the indexes of both sides and the anchor map; they run in
+     * {@link #match(Map, MatchIndexes, MatchIndexes, Map)}, which the handler calls.
      *
      * @param input the binary name → the fingerprint of every class of the input
      * @return the outcome per class, the anchors included
@@ -120,7 +147,7 @@ public final class Matcher {
             if (anchors.containsKey(obf)) {
                 continue;
             }
-            decided.put(obf, decide(obf, entry.getValue()));
+            decided.put(obf, decide(obf, entry.getValue(), 1, anchors, null));
         }
         // first the twins, then the uniqueness
         markTwins(decided);
@@ -129,6 +156,111 @@ public final class Matcher {
             out.put(entry.getKey(), entry.getValue().render(entry.getKey()));
         }
         return new MatchResult(out, anchors, options);
+    }
+
+    /**
+     * Matches the classes of the input with the relational passes of the stage 4 (the
+     * task 4.1): the pass 0 binds the anchors, the pass 1 decides over the local tokens,
+     * and the passes 2..K — the ceiling {@link MatchOptions#passes()}, the stop when a
+     * pass adds no new full verdict — read the anchored tokens on both sides.
+     *
+     * @param input        the binary name → the fingerprint of every class of the input
+     * @param inputIndexes the relational indexes of the input, over the same universe the
+     *                     fingerprints were read with
+     * @param baseIndexes  the relational indexes of the base — the name-level facts the
+     *                     contributor analysis reads; the candidate-side tokens of the
+     *                     passes stand on the variants themselves
+     * @param anchors      the anchors bound before the run, obfuscated binary name →
+     *                     original binary name, in the shape the {@code AnchorResolver}
+     *                     takes; the pass 0 adds the preserved names on top of it
+     * @return the outcome per class, the anchors and the per-pass growth included
+     */
+    public MatchResult match(Map<String, Fingerprint> input, MatchIndexes inputIndexes,
+                             MatchIndexes baseIndexes, Map<String, String> anchors) {
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(anchors, "anchors");
+        Map<String, Fingerprint> classes = new TreeMap<>(input);
+        Map<String, MatchResult.ClassMatch> out = new TreeMap<>();
+        Map<String, String> bound = new TreeMap<>(anchors);
+        List<Integer> byPass = new ArrayList<>();
+        // the pass 0: the classes that kept their names, on top of the given anchors
+        if (options.usePreservedNames()) {
+            for (Map.Entry<String, Fingerprint> entry : classes.entrySet()) {
+                String obf = entry.getKey();
+                if (index.names().contains(obf)) {
+                    bound.putIfAbsent(obf, obf);
+                    out.putIfAbsent(obf, anchorMatch(obf));
+                }
+            }
+        }
+        byPass.add(bound.size());
+        int passes = Math.max(1, options.passes());
+        // the decisions of the passes: a class whose relational dependencies no new
+        // anchor touched decides identically to the pass before, so its decision is
+        // reused and only the classes the growth can move are decided again
+        Map<String, Decision> cache = new HashMap<>();
+        Map<String, Decision> decisions = new TreeMap<>();
+        Map<String, Set<String>> depends = new HashMap<>();
+        Set<String> dirty = null;
+        for (int pass = 1; pass <= passes; pass++) {
+            decisions.clear();
+            for (Map.Entry<String, Fingerprint> entry : classes.entrySet()) {
+                String obf = entry.getKey();
+                if (bound.containsKey(obf)) {
+                    continue;              // an anchor keeps the row an earlier pass wrote
+                }
+                Decision decision;
+                if (dirty == null || dirty.contains(obf) || !cache.containsKey(obf)) {
+                    decision = decide(obf, entry.getValue(), pass, bound, inputIndexes);
+                    // the cache keeps the pre-twins state: the twins and the uniqueness
+                    // write into the decisions of their own pass, never into the cache
+                    cache.put(obf, decision.copy());
+                } else {
+                    decision = cache.get(obf).copy();
+                }
+                decisions.put(obf, decision);
+            }
+            dirty = null;
+            // first the twins, then the uniqueness — recomputed inside every pass
+            markTwins(decisions);
+            resolveUniqueness(bound, decisions);
+            for (Map.Entry<String, Decision> entry : decisions.entrySet()) {
+                out.put(entry.getKey(), entry.getValue().render(entry.getKey()));
+            }
+            if (pass == passes) {
+                break;                     // no next pass: the map stays as the pass 0 left it
+            }
+            // the growth: every full verdict with an awarded name becomes an anchor
+            int before = bound.size();
+            Set<String> grown = new TreeSet<>();
+            for (Decision decision : decisions.values()) {
+                if (!decision.names.isEmpty() && !bound.containsKey(decision.obf)) {
+                    bound.putIfAbsent(decision.obf, decision.names.get(0));
+                    grown.add(decision.obf);
+                }
+            }
+            byPass.add(bound.size());
+            if (bound.size() == before) {
+                break;                     // the stop condition of the plan: nothing new
+            }
+            // the classes the growth can move: those whose relational reads touch one of
+            // the anchors — before the first relational pass that is every anchor the
+            // map holds, later only the names just anchored; the rest decide identically
+            // and are reused
+            dirty = new HashSet<>();
+            if (inputIndexes != null) {
+                Set<String> change = pass == 1 ? bound.keySet() : grown;
+                if (!change.isEmpty()) {
+                    for (String obf : cache.keySet()) {
+                        if (!bound.containsKey(obf)
+                                && dependsOnAny(obf, change, inputIndexes, depends)) {
+                            dirty.add(obf);
+                        }
+                    }
+                }
+            }
+        }
+        return new MatchResult(out, bound, options, byPass);
     }
 
     /** The verdict of an anchor: its own name, the kind of the variants of the name. */
@@ -184,6 +316,25 @@ public final class Matcher {
         double evidence;
         String winnerName;
 
+        /** A fresh copy for the reuse across the passes: the twins write into it. */
+        Decision copy() {
+            Decision out = new Decision();
+            out.print = print;
+            out.obf = obf;
+            out.score = score;
+            out.verdict = verdict;
+            out.names = names;
+            out.alternatives = alternatives;
+            out.problem = problem;
+            out.twinGroup = 0;
+            out.recall = recall;
+            out.precision = precision;
+            out.rare = rare;
+            out.evidence = evidence;
+            out.winnerName = winnerName;
+            return out;
+        }
+
         MatchResult.ClassMatch render(String obf) {
             return new MatchResult.ClassMatch(obf, verdict, names, alternatives, problem,
                     twinGroup, false, recall, precision, rare, evidence);
@@ -191,16 +342,57 @@ public final class Matcher {
     }
 
     /**
+     * Whether one of the names just anchored can change the relational tokens of the
+     * class: the resolver reads the owners of its member references, the names of its
+     * class references, its internal supertypes and the referencers of its back links —
+     * the union is the dependency set, computed once per class.
+     */
+    private static boolean dependsOnAny(String obf, Set<String> grown, MatchIndexes inputIndexes,
+                                        Map<String, Set<String>> depends) {
+        Set<String> names = depends.get(obf);
+        if (names == null) {
+            names = new HashSet<>();
+            ClassRelations read = inputIndexes.relations(obf);
+            if (read != null) {
+                for (ClassRelations.MemberRef ref : read.memberRefs()) {
+                    names.add(ref.owner());
+                }
+                for (ClassRelations.ClassRef ref : read.classRefs()) {
+                    names.add(ref.name());
+                }
+                names.addAll(read.internalSupertypes());
+            }
+            names.addAll(inputIndexes.backRefs(obf).keySet());
+            depends.put(obf, names);
+        }
+        for (String name : grown) {
+            if (names.contains(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The evidence, the candidates, the ranking and the rules of one class — everything
      * but the twins and the uniqueness, which need the decisions of the other classes.
+     * From the pass 2 on the evidence gains the relational tokens the anchors bound so
+     * far spell, and the precision reads the whole weight of the candidate.
      */
-    private Decision decide(String obf, Fingerprint print) {
+    private Decision decide(String obf, Fingerprint print, int pass, Map<String, String> bound,
+                            MatchIndexes inputIndexes) {
         Decision decision = new Decision();
         decision.obf = obf;
         decision.print = print;
+        boolean relational = pass >= 2 && inputIndexes != null && !bound.isEmpty();
         Map<String, Integer> counts = new HashMap<>();
         for (String token : print.tokens()) {
             counts.merge(token, 1, Integer::sum);
+        }
+        if (relational) {
+            for (String token : resolver.tokens(obf, bound, inputIndexes)) {
+                counts.merge(token, 1, Integer::sum);
+            }
         }
         double evidence = 0.0;
         for (Map.Entry<String, Integer> token : counts.entrySet()) {
@@ -235,7 +427,8 @@ public final class Matcher {
             KnownIndex.KnownVariant variant = entry.getKey();
             Acc acc = entry.getValue();
             double recall = acc.matchedIn / evidence;
-            double precision = precision(variant, counts);
+            double precision = relational
+                    ? precision(variant, counts) : localPrecision(variant, counts);
             double score = recall * Math.pow(precision, options.beta());
             ranked.add(new Scored(variant, recall, precision, score, acc.rare));
         }
@@ -324,14 +517,32 @@ public final class Matcher {
         return decision;
     }
 
-    /** The precision of one candidate: the matched share of its own weight. */
+    /**
+     * The precision of one candidate over the local tokens alone: the matched share of
+     * its local weight — the shape of the pass 1, byte for byte the stage 3 read.
+     */
+    private double localPrecision(KnownIndex.KnownVariant variant, Map<String, Integer> counts) {
+        return precision(variant, variant.weight(), facts(variant).counts, counts);
+    }
+
+    /**
+     * The precision of one candidate once the relational tokens joined: the matched
+     * share of its whole weight — the local tokens and the relational ones together,
+     * the symmetric reading of the denominator.
+     */
     private double precision(KnownIndex.KnownVariant variant, Map<String, Integer> counts) {
-        double weight = variant.weight();
+        VariantFacts facts = fullFacts(variant);
+        return precision(variant, variant.fullWeight(), facts.counts, counts);
+    }
+
+    /** The matched share of the given weight of the candidate, the capped multiplicities. */
+    private double precision(KnownIndex.KnownVariant variant, double weight,
+                             Map<String, Integer> candidateCounts, Map<String, Integer> counts) {
         if (weight <= 0.0) {
             return 0.0;
         }
         double matched = 0.0;
-        for (Map.Entry<String, Integer> token : facts(variant).counts.entrySet()) {
+        for (Map.Entry<String, Integer> token : candidateCounts.entrySet()) {
             if (counts.containsKey(token.getKey())) {
                 matched += Math.min(token.getValue(), KnownIndex.CAP) * weight(token.getKey());
             }
@@ -445,6 +656,23 @@ public final class Matcher {
         return cached;
     }
 
+    /**
+     * The counted tokens of one variant with its relational tokens joined, counted once
+     * — the candidate side of the relational passes reads them again and again.
+     */
+    private VariantFacts fullFacts(KnownIndex.KnownVariant variant) {
+        VariantFacts cached = fullFacts.get(variant);
+        if (cached == null) {
+            Map<String, Integer> counts = new HashMap<>(facts(variant).counts);
+            for (String token : variant.relationalTokens()) {
+                counts.merge(token, 1, Integer::sum);
+            }
+            cached = new VariantFacts(counts, facts(variant).superName);
+            fullFacts.put(variant, cached);
+        }
+        return cached;
+    }
+
     /** The facts of one variant the filter and the precision read again and again. */
     private static final class VariantFacts {
         final Map<String, Integer> counts;
@@ -465,6 +693,12 @@ public final class Matcher {
                     break;
                 }
             }
+            this.superName = superName;
+        }
+
+        VariantFacts(Map<String, Integer> counts, String superName) {
+            this.counts = counts;
+            this.tokens = counts.keySet();
             this.superName = superName;
         }
     }
@@ -506,14 +740,16 @@ public final class Matcher {
     }
 
     /**
-     * One name of the base goes to one class of the input: the anchors and the twin
-     * groups hold their names against every singleton, among the singletons the best
-     * score keeps the name and the rest take {@code M-TAKEN}.
+     * One name of the base goes to one class of the input: every anchor claims its
+     * original name — the pass 0 anchor its own, the grown anchor the first name it was
+     * awarded — and holds it against every singleton; the twin groups claim the winners
+     * of their members; among the singletons the best score keeps the name and the rest
+     * take {@code M-TAKEN}.
      */
     private void resolveUniqueness(Map<String, String> anchors, Map<String, Decision> decided) {
         Map<String, List<Claim>> claims = new HashMap<>();
-        for (String obf : anchors.keySet()) {
-            claims.computeIfAbsent(obf, key -> new ArrayList<>()).add(Claim.ANCHOR);
+        for (Map.Entry<String, String> anchor : anchors.entrySet()) {
+            claims.computeIfAbsent(anchor.getValue(), key -> new ArrayList<>()).add(Claim.ANCHOR);
         }
         Map<Integer, Set<String>> groupWinners = new TreeMap<>();
         for (Decision decision : decided.values()) {

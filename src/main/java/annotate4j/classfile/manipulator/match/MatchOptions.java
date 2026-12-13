@@ -1,15 +1,19 @@
 package annotate4j.classfile.manipulator.match;
 
 /**
- * The immutable parameters of the matcher (stage 3, task 3.2): the thresholds of the
- * decision rules of the plan section 4.5 with the safe defaults of the plan decision
- * D14 and appendix B — {@code minEvidence} 5, {@code minR} 0.60, {@code minP} 0.00 (the
- * precision threshold is off: the plan turns it off by the conclusion of the prototype
- * iteration 2; 0.05 is the stricter parameter), {@code minRare} 2, {@code gap} 0.15,
- * {@code beta} 0.50, {@code altR} 0.03, {@code maxAlt} 8, {@code usePreservedNames}
- * true, {@code passes} 1 (the passes 2..K with the relational proofs are stage 4; the
- * experimental {@code minR} 0.50 and the weakened wave D20 are not part of the safe
- * default and stay off).
+ * The immutable parameters of the matcher (stage 3, task 3.2; the passes of the stage 4,
+ * task 4.1): the thresholds of the decision rules of the plan section 4.5 with the safe
+ * defaults of the plan decision D14 and appendix B — {@code minEvidence} 5,
+ * {@code minR} 0.60, {@code minP} 0.00 (the precision threshold is off: the plan turns
+ * it off by the conclusion of the prototype iteration 2; 0.05 is the stricter
+ * parameter), {@code minRare} 2, {@code gap} 0.15, {@code beta} 0.50, {@code altR} 0.03,
+ * {@code maxAlt} 8, {@code usePreservedNames} true, {@code passes} 6 — the relational
+ * passes 2..K of the stage 4 with the stop condition of the plan (a pass that adds no
+ * new full verdict ends the run), the ceiling of six taken from the plan section 4.5
+ * («passes 1…K, K ≤ 6, stop, when there are no new anchors») whose appendix B re-runs
+ * carried the K ≤ 6 of the prototype into the default (+32 LIBRARY with the false
+ * verdicts going 1 → 0 over two builds). The experimental {@code minR} 0.50 and the
+ * weakened wave D20 are not part of the safe default and stay off.
  *
  * <p>Every {@code with...} method returns a copy with one parameter changed — the
  * object itself never mutates, so a run keeps the options it started with and the
@@ -38,6 +42,12 @@ public final class MatchOptions {
     public static final int DEFAULT_MAX_ALT = 8;
     /** The safe default of the evidence weight minimum (the plan, section 4.5). */
     public static final int DEFAULT_MIN_EVIDENCE = 5;
+    /**
+     * The safe default of the passes (the stage 4): the ceiling of the plan section 4.5
+     * — six — with the stop condition ending the run earlier; the runs of the appendix B
+     * carried the K ≤ 6 of the prototype into the default.
+     */
+    public static final int DEFAULT_PASSES = 6;
 
     /** The safe profile of the implementation: the defaults above, one pass, anchors on. */
     public static final MatchOptions DEFAULTS = new MatchOptions();
@@ -56,7 +66,7 @@ public final class MatchOptions {
     /** The safe defaults of the plan (D14): one pass over the local tokens, anchors on. */
     public MatchOptions() {
         this(DEFAULT_MIN_EVIDENCE, DEFAULT_MIN_R, DEFAULT_MIN_P, DEFAULT_MIN_RARE,
-                DEFAULT_GAP, DEFAULT_BETA, DEFAULT_ALT_R, DEFAULT_MAX_ALT, true, 1);
+                DEFAULT_GAP, DEFAULT_BETA, DEFAULT_ALT_R, DEFAULT_MAX_ALT, true, DEFAULT_PASSES);
     }
 
     private MatchOptions(int minEvidence, double minR, double minP, int minRare, double gap,
@@ -119,7 +129,7 @@ public final class MatchOptions {
         return usePreservedNames;
     }
 
-    /** How many passes the matcher runs; the passes 2..K are stage 4. */
+    /** How many passes the matcher runs at most; the stop condition ends the run earlier. */
     public int passes() {
         return passes;
     }
@@ -264,7 +274,7 @@ public final class MatchOptions {
      * with two fixed decimals, so the same options always serialize to the same text.
      *
      * @return for the defaults {@code minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;
-     * beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=1}
+     * beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6}
      */
     public String serialize() {
         return "minEvidence=" + minEvidence

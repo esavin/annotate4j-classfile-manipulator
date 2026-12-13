@@ -66,49 +66,57 @@ public final class AnchorResolver {
      * @return the tokens, sorted, empty without anchors or for a class outside the input
      */
     public List<String> tokens(String className, Map<String, String> anchors, MatchIndexes indexes) {
-        if (anchors.isEmpty()) {
-            return List.of();
-        }
-        ClassRelations relations = indexes.relations(className);
-        if (relations == null) {
+        return tokens(className, indexes.relations(className), anchors, indexes);
+    }
+
+    /**
+     * The relational tokens of one class whose own read stands in for the read the
+     * indexes hold: the shape the base takes — a name of the base may hold several
+     * variants and each carries a relational read of its own, while the back links stay
+     * the name-level facts of the indexes.
+     *
+     * @param className the binary name of the class
+     * @param own       the relational read of this very class (one variant of the base)
+     * @param anchors   the obfuscated binary name → the original binary name
+     * @param indexes   the relational indexes over the same universe
+     * @return the tokens, sorted, empty without anchors or without a read
+     */
+    public List<String> tokens(String className, ClassRelations own,
+                               Map<String, String> anchors, MatchIndexes indexes) {
+        if (anchors.isEmpty() || own == null) {
             return List.of();
         }
         List<String> tokens = new ArrayList<>();
         // the references of the class to the members of an anchor
-        for (ClassRelations.MemberRef ref : relations.memberRefs()) {
+        for (ClassRelations.MemberRef ref : own.memberRefs()) {
             String original = anchors.get(ref.owner());
             if (original != null) {
                 tokens.add("F:" + member(original, ref.name(), ref.descriptor()));
             }
         }
         // the creating and casting references to an anchor
-        for (ClassRelations.ClassRef ref : relations.classRefs()) {
+        for (ClassRelations.ClassRef ref : own.classRefs()) {
             String original = anchors.get(ref.name());
             if (original != null) {
                 tokens.add("BC:" + original);
             }
         }
         // the supertypes that are anchors
-        for (String supertype : relations.internalSupertypes()) {
+        for (String supertype : own.internalSupertypes()) {
             String original = anchors.get(supertype);
             if (original != null) {
                 tokens.add("SUB:" + original);
             }
         }
         // the back-links: the anchors that reference the members of this class
-        for (String referencer : indexes.referencers(className)) {
-            String original = anchors.get(referencer);
+        for (Map.Entry<String, List<ClassRelations.MemberRef>> back
+                : indexes.backRefs(className).entrySet()) {
+            String original = anchors.get(back.getKey());
             if (original == null) {
                 continue;
             }
-            ClassRelations back = indexes.relations(referencer);
-            if (back == null) {
-                continue;
-            }
-            for (ClassRelations.MemberRef ref : back.memberRefs()) {
-                if (className.equals(ref.owner())) {
-                    tokens.add("B:" + member(original, ref.name(), ref.descriptor()));
-                }
+            for (ClassRelations.MemberRef ref : back.getValue()) {
+                tokens.add("B:" + member(original, ref.name(), ref.descriptor()));
             }
         }
         tokens.sort(null);

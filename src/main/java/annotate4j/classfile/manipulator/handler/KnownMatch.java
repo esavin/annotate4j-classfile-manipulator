@@ -31,14 +31,18 @@ import java.util.TreeMap;
 
 /**
  * The handler of the known-class match (stage 1, task 1.4; the real matching — stage 3,
- * task 3.3): the command line, the report and the summary of the plan section 4.6. The
- * default mode really matches: the base is built by {@code KnownIndex} from the
- * {@code --known} and {@code --known-app} sources, the classes of the input are
- * fingerprinted by the same {@code Fingerprinter} the base was read with, the
- * {@code Matcher} runs its pass 0 anchors and its pass 1 over the local tokens, and
- * {@code MatchReport} writes the TSV and hands the counters to the summary. The
- * thresholds of the rules come from the safe defaults of the plan (D14) with the
- * {@code --rule} overrides applied; an unknown key is a wrong command line.
+ * task 3.3; the relational passes — stage 4, task 4.1): the command line, the report and
+ * the summary of the plan section 4.6. The default mode really matches: the base is
+ * built by {@code KnownIndex} from the {@code --known} and {@code --known-app} sources —
+ * the relational reads and the anchored tokens of the variants taken in the same run —
+ * the classes of the input are fingerprinted and relationally read by the same
+ * {@code Fingerprinter} the base was read with, the {@code MatchIndexes} of the input
+ * are built beside the fingerprints, and the {@code Matcher} runs its pass 0 anchors,
+ * its pass 1 and the relational passes 2..K (the default {@code passes} 6, the stop
+ * when a pass adds no new full verdict) over both sides' indexes; {@code MatchReport}
+ * writes the TSV and hands the counters to the summary. The thresholds of the rules
+ * come from the safe defaults of the plan (D14) with the {@code --rule} overrides
+ * applied; an unknown key is a wrong command line.
  *
  * <p>The exit codes of the plan: 2 when the command line or the preflight is wrong and
  * nothing ran, 1 when the run failed or the acceptance gates of the evaluation failed,
@@ -164,17 +168,25 @@ public final class KnownMatch {
         options.known.forEach(builder::addLibrary);
         options.knownApp.forEach(builder::addApplication);
         KnownIndex base = builder.build();
-        // the input: the models first, then the fingerprints over the whole universe
+        // the input: the models first, then the fingerprints and the relational reads
+        // over the whole universe of each artifact
         Map<String, Fingerprint> input = new TreeMap<>();
+        Map<String, annotate4j.classfile.manipulator.match.ClassRelations> relations =
+                new TreeMap<>();
         for (Path path : options.inputs) {
             Map<String, ClassFile> models = inputModels(path);
             for (Map.Entry<String, ClassFile> model : models.entrySet()) {
-                input.put(model.getKey(), fingerprinter.fingerprint(model.getValue(), models.keySet()));
+                input.put(model.getKey(),
+                        fingerprinter.fingerprint(model.getValue(), models.keySet()));
+                relations.put(model.getKey(),
+                        fingerprinter.relations(model.getValue(), models.keySet()));
             }
             summary.append("input ").append(path).append(": ").append(models.size())
                     .append(" classes\n");
         }
-        MatchResult result = new Matcher(base, rules).match(input);
+        MatchResult result = new Matcher(base, rules).match(input,
+                annotate4j.classfile.manipulator.match.MatchIndexes.of(input, relations),
+                base.relationalIndexes(), Map.of());
         MatchTruth truth = options.mapping == null ? null : truth(options);
         MatchReport report = new MatchReport(result, truth);
         Files.write(options.report, report.tsv().getBytes(StandardCharsets.UTF_8));

@@ -4,20 +4,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The outcome of one run of the {@link Matcher} (stage 3, task 3.2): one
- * {@link ClassMatch} per class of the input, the map of the pass 0 anchors and the
- * options the run kept. The structure is what the report of the task 3.3 turns into the
- * TSV columns of the plan section 4.6 — the verdict, the names with the primary first,
- * the decision numbers behind {@code stats}, the code of the rule that fired, the twin
- * group — and the anchor map is what the {@code AnchorResolver} of the stage 4 takes as
- * its parameter.
+ * The outcome of one run of the {@link Matcher} (stage 3, task 3.2; the relational
+ * passes of the stage 4, task 4.1): one {@link ClassMatch} per class of the input, the
+ * map of the anchors — the pass 0 anchors and every full verdict a next pass followed
+ * on — the per-pass sizes of that map, and the options the run kept. The structure is
+ * what the report of the task 3.3 turns into the TSV columns of the plan section 4.6 —
+ * the verdict, the names with the primary first, the decision numbers behind
+ * {@code stats}, the code of the rule that fired, the twin group — and the anchor map is
+ * what the {@code AnchorResolver} takes as its parameter.
  *
  * <p>The numbers of a decision ({@link ClassMatch#recall()}, {@link ClassMatch#precision()},
  * {@link ClassMatch#rareMatched()}, {@link ClassMatch#alternatives()}) are always
  * reported, a fired threshold included; {@link ClassMatch#stats()} renders them in the
  * {@code R/P/rare/alts} shape with a decimal comma — the shape the evaluation of the
- * stage 1 reads. An anchor carries no decision numbers: its verdict came from the name,
- * not from the evidence.
+ * stage 1 reads. An anchor bound by the pass 0 carries no decision numbers: its verdict
+ * came from the name, not from the evidence. A class an evidence pass decided keeps its
+ * numbers even after it became the anchor of a later pass.
  *
  * @author Eugene Savin
  */
@@ -178,11 +180,27 @@ public final class MatchResult {
     private final Map<String, ClassMatch> classes;
     private final Map<String, String> anchors;
     private final MatchOptions options;
+    private final List<Integer> anchorsByPass;
 
     MatchResult(Map<String, ClassMatch> classes, Map<String, String> anchors, MatchOptions options) {
+        this(classes, anchors, options, List.of());
+    }
+
+    MatchResult(Map<String, ClassMatch> classes, Map<String, String> anchors, MatchOptions options,
+                List<Integer> anchorsByPass) {
         this.classes = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(classes));
         this.anchors = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(anchors));
         this.options = options;
+        this.anchorsByPass = List.copyOf(anchorsByPass);
+    }
+
+    /**
+     * The number of the anchors bound after every pass: the entry at index 0 is the pass
+     * 0, the entry at index i is the map after the pass i and its growth. Empty when the
+     * run kept no per-pass record — the local baseline of one pass.
+     */
+    public List<Integer> anchorsByPass() {
+        return anchorsByPass;
     }
 
     /** One {@link ClassMatch} per class of the input, keyed by the binary name, sorted. */
@@ -191,9 +209,10 @@ public final class MatchResult {
     }
 
     /**
-     * The anchors the pass 0 bound: the obfuscated binary name → the original binary
-     * name — here they are equal, the class kept its name — in the shape the
-     * {@code AnchorResolver} of the stage 4 takes as its parameter.
+     * The anchors the run bound: the obfuscated binary name → the original binary name
+     * — the pass 0 anchors, whose two names are equal, and every full verdict with an
+     * awarded name a next pass followed on — in the shape the {@code AnchorResolver}
+     * takes as its parameter.
      */
     public Map<String, String> anchors() {
         return anchors;

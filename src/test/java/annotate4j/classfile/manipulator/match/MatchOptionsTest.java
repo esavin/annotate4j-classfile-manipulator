@@ -4,12 +4,15 @@ import org.testng.Assert;
 import org.testng.annotations.Test;
 
 /**
- * The parameters of the matcher (stage 3, task 3.2): the safe defaults of the plan
- * decision D14 and appendix B — {@code minEvidence} 5, {@code minR} 0.60, {@code minP}
- * 0.00, {@code minRare} 2, {@code gap} 0.15, {@code beta} 0.50, {@code altR} 0.03,
- * {@code maxAlt} 8, preserved names on, one pass — the {@code with...} copies that never
- * mutate the object they start from, and the serialization {@code key=value;...} the
- * summary of the report prints, byte-stable for the same options.
+ * The parameters of the matcher (stage 3, task 3.2; the passes of the stage 4, task
+ * 4.1): the safe defaults of the plan decision D14 and appendix B — {@code minEvidence}
+ * 5, {@code minR} 0.60, {@code minP} 0.00, {@code minRare} 2, {@code gap} 0.15,
+ * {@code beta} 0.50, {@code altR} 0.03, {@code maxAlt} 8, preserved names on, six
+ * passes (the plan: K ≤ 6, the run stops when a pass adds no new anchor; the appendix B
+ * re-runs took the K ≤ 6 of the prototype into the default) — the {@code with...}
+ * copies that never mutate the object they start from, and the serialization
+ * {@code key=value;...} the summary of the report prints, byte-stable for the same
+ * options.
  *
  * @author Eugene Savin
  */
@@ -27,7 +30,10 @@ public class MatchOptionsTest {
         Assert.assertEquals(options.altR(), 0.03, 1e-12);
         Assert.assertEquals(options.maxAlt(), 8);
         Assert.assertTrue(options.usePreservedNames(), "the pass 0 anchors are on by default");
-        Assert.assertEquals(options.passes(), 1, "the passes 2..K are stage 4");
+        Assert.assertEquals(options.passes(), 6,
+                "the relational passes are the default of the stage 4: K ≤ 6 with the stop"
+                        + " condition of the plan");
+        Assert.assertEquals(MatchOptions.DEFAULT_PASSES, 6);
         Assert.assertEquals(options, MatchOptions.DEFAULTS);
     }
 
@@ -53,8 +59,9 @@ public class MatchOptionsTest {
     public void theSerializationIsStableAndSpellsEveryParameter() {
         Assert.assertEquals(new MatchOptions().serialize(),
                 "minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03"
-                        + ";maxAlt=8;usePreservedNames=true;passes=1");
-        Assert.assertEquals(new MatchOptions().withMinR(0.5).withUsePreservedNames(false).serialize(),
+                        + ";maxAlt=8;usePreservedNames=true;passes=6");
+        Assert.assertEquals(new MatchOptions().withMinR(0.5).withUsePreservedNames(false)
+                        .withPasses(1).serialize(),
                 "minEvidence=5;minR=0.50;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03"
                         + ";maxAlt=8;usePreservedNames=false;passes=1");
         Assert.assertEquals(new MatchOptions().serialize(), new MatchOptions().serialize(),

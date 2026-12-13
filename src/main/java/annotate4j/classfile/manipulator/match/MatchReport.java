@@ -161,9 +161,25 @@ public final class MatchReport {
         return out.substring(0, out.length() - 1);
     }
 
-    /** The anchors of the pass 0: {@code anchors: 6}. */
+    /**
+     * The anchors of the run: the pass 0 count first, then the size of the map after
+     * every pass that a next pass followed — {@code anchors: 5 (pass 0: 1, pass 1: 2,
+     * pass 2: 5)}. Without a per-pass record the line spells the total alone, as before.
+     */
     public String anchorsLine() {
-        return "anchors: " + result.anchors().size();
+        List<Integer> byPass = result.anchorsByPass();
+        if (byPass.size() <= 1) {
+            return "anchors: " + result.anchors().size();
+        }
+        StringBuilder out = new StringBuilder("anchors: ").append(result.anchors().size())
+                .append(" (");
+        for (int i = 0; i < byPass.size(); i++) {
+            if (i > 0) {
+                out.append(", ");
+            }
+            out.append("pass ").append(i).append(": ").append(byPass.get(i));
+        }
+        return out.append(')').toString();
     }
 
     /** The twin groups of the decision D7: {@code twins: 2 classes in 1 group}. */

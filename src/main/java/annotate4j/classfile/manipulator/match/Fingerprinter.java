@@ -98,6 +98,14 @@ public final class Fingerprinter {
     }
 
     /**
+     * The names the platform holds: the set the resolver of the anchors needs, so the
+     * member names of the relational tokens stand or fall the same way on both sides.
+     */
+    public Set<String> platformNames() {
+        return platformNames;
+    }
+
+    /**
      * Reads the fingerprint of the class.
      *
      * @param file       the model of the class file
@@ -157,6 +165,87 @@ public final class Fingerprinter {
 
     // ------------------------------------------------------------- the relational read
 
+    /**
+     * Reads the fingerprint and the relational facts of the class in one walk — the
+     * shape the base builder of the stage 4 takes: every {@code code[]} array is decoded
+     * once and both the token and the relational consumers read each offset. The answer
+     * equals the pair the separate {@link #fingerprint(ClassFile, Set)} and
+     * {@link #relations(ClassFile, Set)} give; the combined walk exists because the
+     * second scan of the base was the larger half of its reading time.
+     *
+     * @param file       the model of the class file
+     * @param inputNames the binary names, slash form, of every class of the input; the
+     *                   classes outside the set are the external ones
+     * @return the fingerprint and the relational read of the class
+     */
+    public Read read(ClassFile file, Set<String> inputNames) {
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(inputNames, "inputNames");
+        Set<String> input = Set.copyOf(inputNames);
+        List<ConstantPoolItem> pool = file.getConstantPoolList();
+        List<String> tokens = new ArrayList<>();
+        Map<String, java.util.TreeSet<String>> classSources = new java.util.TreeMap<>();
+        List<Fingerprint.IncompleteCode> incomplete = new ArrayList<>();
+        List<String> supertypes = new ArrayList<>();
+        List<ClassRelations.ClassRef> classRefs = new ArrayList<>();
+        List<ClassRelations.MemberRef> memberRefs = new ArrayList<>();
+        String superName = className(pool, file.getSuperClassIndex());
+        if (superName != null && input.contains(superName)) {
+            supertypes.add(superName);
+        }
+        classToken(pool, file.getSuperClassIndex(), input, "super", tokens, classSources);
+        for (short index : file.getInterfaceIndexList()) {              // the interfaces
+            String name = className(pool, index);
+            if (name != null && input.contains(name)) {
+                supertypes.add(name);
+            }
+            classToken(pool, index, input, "interface", tokens, classSources);
+        }
+        int constructors = 0;
+        for (Method method : file.getMethodList()) {
+            String name = utf8(pool, method.getNameIndex());
+            String descriptor = utf8(pool, method.getDescriptorIndex());
+            if ("<init>".equals(name)) {
+                constructors++;
+            }
+            if (name != null && descriptor != null) {
+                boolean keepName = name.equals("<init>") || name.equals("<clinit>")
+                        || platformNames.contains(name);
+                tokens.add(keepName ? "D:" + name + ":" + shape(descriptor) : "D:" + shape(descriptor));
+            }
+            for (Attribute attribute : method.getAttributeList()) {
+                if (attribute instanceof CodeAttribute code) {
+                    scan(pool, name, descriptor, code.getCode(), input, tokens, classSources,
+                            incomplete, classRefs, memberRefs);
+                } else if (attribute instanceof ExceptionsAttribute exceptions) {
+                    short[] table = exceptions.getExceptionIndexTable();
+                    if (table != null) {
+                        for (short index : table) {
+                            classToken(pool, index, input, "exceptions", tokens, classSources);
+                        }
+                    }
+                }
+            }
+        }
+        for (Field field : file.getFieldList()) {
+            String descriptor = utf8(pool, field.getDescriptorIndex());
+            if (descriptor != null) {
+                tokens.add("V:" + shape(descriptor));
+            }
+        }
+        Map<String, Set<String>> sources = new java.util.TreeMap<>();
+        classSources.forEach((token, kinds) -> sources.put(token, kinds));
+        return new Read(new Fingerprint(kind(file), superCategory(pool, file, input),
+                file.getInterfacesCount(), file.getFieldList().size(), file.getMethodList().size(),
+                constructors, sorted(tokens), sources, incomplete),
+                new ClassRelations(supertypes, classRefs, memberRefs));
+    }
+
+    /** The fingerprint and the relational read of one class, taken in one walk. */
+    public record Read(Fingerprint fingerprint, ClassRelations relations) {
+    }
+
+    /** The relational facts of one {@code code[]} array, in the instruction order. */
     /**
      * Reads the relational facts of the class the tokens never spell: the internal
      * supertypes with their names, the references the creating and casting opcodes make
@@ -260,6 +349,63 @@ public final class Fingerprinter {
     }
 
     // ---------------------------------------------------------------- the walk of code[]
+
+    /**
+     * The tokens and the relational facts of one {@code code[]} array in one walk: the
+     * operands are read at the offsets the walk gives, a walk that stopped adds the fact
+     * of the incomplete read, and every creating/casting or member operand feeds both
+     * consumers — the external ones the tokens, the internal ones the relations.
+     */
+    private static void scan(List<ConstantPoolItem> pool, String name, String descriptor,
+                             byte[] code, Set<String> input, List<String> tokens,
+                             Map<String, java.util.TreeSet<String>> classSources,
+                             List<Fingerprint.IncompleteCode> incomplete,
+                             List<ClassRelations.ClassRef> classRefs,
+                             List<ClassRelations.MemberRef> memberRefs) {
+        InstructionWalker.Walk walk = InstructionWalker.walk(code);
+        for (int offset : walk.getOffsets()) {
+            int opcode = code[offset] & 0xFF;
+            switch (opcode) {
+                // the small integers push themselves: iconst_m1, iconst_0 to iconst_5,
+                // lconst_0 and lconst_1
+                case 0x02 -> tokens.add("N:i:-1");
+                case 0x03, 0x09 -> tokens.add("N:i:0");
+                case 0x04, 0x0A -> tokens.add("N:i:1");
+                case 0x05 -> tokens.add("N:i:2");
+                case 0x06 -> tokens.add("N:i:3");
+                case 0x07 -> tokens.add("N:i:4");
+                case 0x08 -> tokens.add("N:i:5");
+                case BIPUSH -> tokens.add("N:i:" + code[offset + 1]);
+                case SIPUSH -> tokens.add("N:i:" + (short) u2(code, offset + 1));
+                case LDC -> constantToken(pool, code[offset + 1] & 0xFF, input, tokens, classSources);
+                case LDC_W -> constantToken(pool, u2(code, offset + 1), input, tokens, classSources);
+                case LDC2_W -> wideConstantToken(pool, u2(code, offset + 1), tokens);
+                case GETSTATIC, PUTSTATIC, GETFIELD, PUTFIELD, INVOKEVIRTUAL, INVOKESPECIAL,
+                     INVOKESTATIC, INVOKEINTERFACE -> {
+                    int index = u2(code, offset + 1);
+                    memberToken(pool, index, input, tokens);
+                    memberRef(pool, index, input, memberRefs);
+                }
+                case NEW, ANEWARRAY, CHECKCAST, INSTANCEOF, MULTIANEWARRAY -> {
+                    int index = u2(code, offset + 1);
+                    String kind = kindOf(opcode);
+                    classToken(pool, index, input, kind, tokens, classSources);
+                    String referenced = className(pool, index);
+                    if (referenced != null && input.contains(referenced)) {
+                        classRefs.add(new ClassRelations.ClassRef(referenced, kind));
+                    }
+                }
+                default -> {
+                    // an instruction without a token or a relational fact of its own
+                }
+            }
+        }
+        if (!walk.isDecodable()) {
+            String member = (name == null ? "?" : name) + ":" + (descriptor == null ? "?" : descriptor);
+            incomplete.add(new Fingerprint.IncompleteCode(member,
+                    walk.getProblemOffset(), walk.getProblem()));
+        }
+    }
 
     /**
      * The tokens of one {@code code[]} array: the operands are read at the offsets the

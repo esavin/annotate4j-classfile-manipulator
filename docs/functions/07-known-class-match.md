@@ -96,6 +96,12 @@ counts of the reason codes (the counts descending, the codes breaking the ties;
 `report:` path. With `--expect-mapping` the metrics of the evaluation follow, and the
 summary ends with `RESULT: OK` or `RESULT: FAILURES=<n>`.
 
+The `anchors:` line spells the growth of the anchor map by the passes of the stage 4:
+`anchors: 5 (pass 0: 1, pass 1: 2, pass 2: 5)` — the total first, then the size of the
+map after the pass 0 and after every pass that a next pass followed, the last two
+entries equal when the stop condition ended the run. A run that never grew the map
+keeps the short form `anchors: 1` — the one-pass baseline of the stage 3.
+
 Every fired rule gives one `MatchProblem`
 (`src/main/java/annotate4j/classfile/manipulator/match/MatchProblem.java`) — the code,
 the level, the numbers of the decision in the message and the class of the input as the
@@ -264,25 +270,27 @@ most 20 is rare. The multiplicity of a token in one class counts with the cap of
 in the evidence weight of the variant as in the scores of the matcher. A class outside
 the base holds no posting and no name: its match stays `UNKNOWN`.
 
-## The matcher and its options (stage 3)
+## The matcher and its options (stage 3; the relational passes of the stage 4)
 
 `Matcher`
 (`src/main/java/annotate4j/classfile/manipulator/match/Matcher.java`) matches the
 classes of the input against the base: the pass 0 binds the anchors, the pass 1 ranks
-every class without a verdict over its local tokens, and `MatchResult` carries one
-`ClassMatch` per class — the verdict, the names (the primary first), the alternatives,
-the code of the fired rule, the twin group and the numbers — plus the map of the
-anchors and the options of the run.
+every class without a verdict over its local tokens, and the passes 2..K — the stage 4,
+on by default — add the anchored relational tokens to both sides and grow the anchor
+map after every pass, until a pass adds no new full verdict or `passes` runs out.
+`MatchResult` carries one `ClassMatch` per class — the verdict, the names (the primary
+first), the alternatives, the code of the fired rule, the twin group and the numbers —
+plus the map of the anchors, the per-pass anchor counts and the options of the run.
 
 ### MatchOptions
 
 The thresholds of the decision rules are the immutable `MatchOptions`
 (`src/main/java/annotate4j/classfile/manipulator/match/MatchOptions.java`) with the
-safe defaults of the plan (the decision D14, appendix B). Every `with...` method
-returns a copy with one parameter changed — the object never mutates, so the `--rule`
-overrides compose without side effects; `MatchOptions.parse(String)` reads the
-`key=value;...` string of the command line over the defaults and rejects an unknown key
-or a wrong value as a preflight error:
+safe defaults of the plan (the decision D14, appendix B; the passes of the stage 4).
+Every `with...` method returns a copy with one parameter changed — the object never
+mutates, so the `--rule` overrides compose without side effects; `MatchOptions.parse(String)`
+reads the `key=value;...` string of the command line over the defaults and rejects an
+unknown key or a wrong value as a preflight error:
 
 | parameter | default | what it does |
 |---|---|---|
@@ -294,12 +302,15 @@ or a wrong value as a preflight error:
 | `beta` | 0.50 | the exponent of the ranking score `R × P^beta` |
 | `altR` | 0.03 | the width of the R band the alternatives are picked in |
 | `maxAlt` | 8 | the widest list of the names one verdict may carry |
-| `usePreservedNames` | true | false gives the pass 0 no anchors — the debug run of the plan |
-| `passes` | 1 | the passes 2..K with the relational proofs are the stage 4 |
+| `usePreservedNames` | true | false gives the pass 0 no anchors — the debug run of the plan; the anchors the passes grow stay |
+| `passes` | 6 | the ceiling of the relational passes (K ≤ 6 of the plan); the run stops when a pass adds no new full verdict; `passes=1` is the one-pass local baseline of the stage 3 |
 
 `serialize()` spells the values in the `key=value;...` shape the summary prints, with a
 decimal point and two fixed decimals, always in the same order — the safe defaults give
-`minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=1`.
+`minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6`.
+The default of six is the K ≤ 6 of the plan section 4.5 whose repeated runs the
+appendix B carried into the safe default; `--rule passes=N` overrides it, and a run at
+`passes=1` repeats the one-pass report byte for byte.
 
 ### The rules and their codes
 
@@ -329,6 +340,27 @@ verdict and the alternatives, but no true name is given out inside the group, an
 member takes `M-TAKEN`. The verdict of a decided class is the kind of the winner's
 name: LIBRARY or APP.
 
+### The relational passes 2..K (stage 4)
+
+From the pass 2 on the evidence of every class still without a verdict gains the
+anchored tokens the `AnchorResolver` spells for the anchors bound so far —
+`F:<original>…`/`BC:<original>`/`SUB:<original>`/`B:<original>…`, the original name of
+the anchor source — and the candidate side reads the relational tokens the base
+computed for every variant with the identity map of its own names. Both sides of every
+share grow the same way: R is the matched weight over the whole evidence weight (local
+and relational together), P the matched weight over the whole weight of the variant.
+The relational tokens weigh with the same `ln(N/df)`, the same `DF_MAX` posting cut,
+the same `RARE_DF` rarity and the same multiplicity cap of three as the local tokens;
+their `df` counts the variants whose relational read spells the token. After every
+pass whose map a next pass reads, every full verdict with an awarded name (one
+package, ≤ `maxAlt`) becomes an anchor — obfuscated name → the first name of `names()`
+— and its name is protected against every later claimant like a pass 0 anchor: a
+singleton whose winner is anchor-held keeps the verdict and the numbers and takes
+`M-TAKEN`. The run stops when a pass adds no new full verdict, `passes` being the
+ceiling. A twin becomes no anchor; a class decided by an earlier pass keeps its row
+and is not re-decided. `usePreservedNames=false` drops only the free anchors of the
+pass 0 — the grown anchors and their gains stay.
+
 The numbers of the decision travel in the `stats` cell of the report in the shape
 `R/P/rare/alts` with a decimal comma and two decimals, for example
 `1,00/1,00/2/1` — the shape the evaluation of the stage 1 reads. An anchor carries no
@@ -338,11 +370,15 @@ have no numbers to carry, so their cell spells the code alone; a rule that fired
 a winner keeps both, the code and the numbers, so a row carries its reason and its
 numbers at once.
 
-## The acceptance runs (stage 3)
+## The acceptance runs (stage 3; re-pinned by the stage 4)
 
 Two runs stand behind the numbers of the stage 3 acceptance (measured 2026-12-13, the
 tables in [design/07](../design/07-known-class-match.md#the-acceptance-of-the-stage-3-task-34)):
 the fixture run of the `r8-fixtures` group and the dataset run of the `bench` group.
+The stage 4 (task 4.1) re-pinned the dataset run over the new safe default — `passes` 6
+with the relational passes and the growing anchors; the recall moved 563 → 636
+(16.8% → 19.0%) with the false verdicts staying at one and wrong-kind names at zero
+(the tables in [design/07](../design/07-known-class-match.md#the-relational-passes-and-the-growth-of-the-anchors-task-41)).
 
 The fixtures, no dataset needed — the compiled fixture sources are the application
 base, the obfuscated jar of the profile is the input, the mapping of the same run is

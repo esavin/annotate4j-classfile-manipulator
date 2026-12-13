@@ -546,9 +546,11 @@ outcome the plan names.
 (`src/main/java/annotate4j/classfile/manipulator/match/Matcher.java`) turns the base and
 the fingerprints of the input into one `MatchResult` — a `ClassMatch` per class, the map
 of the anchors, and the `MatchOptions` the run kept. The pass 1 works over the local
-tokens of the fingerprints only; the relational passes 2..K with the anchored tokens,
-the `ContributorRules` and the weakened wave are the stage 4 — `passes` stays 1 in the
-options and the wave D20 is off.
+tokens of the fingerprints only; the relational passes 2..K that the stage 4 added live
+in the same class behind the second `match(...)` signature —
+[the section of the task 4.1](#the-relational-passes-21k-task-41) below — and the
+`ContributorRules` and the weakened wave are still to come. The local baseline that
+`match(Map)` answers is the pass 0 plus exactly one pass, the shape the stage 3 pinned.
 
 ### Pass 0: the anchors
 
@@ -669,13 +671,117 @@ they claim one and the same name, the name of the claimant itself — and the re
 shape: two indistinguishable classes stay both without a name and without `M-TAKEN`,
 and a third, distinguishable class claiming their name loses it.
 
-### What the stage 4 adds
+### The relational passes 2..K (task 4.1)
 
-The anchors of the pass 0 become the map of the `AnchorResolver`; the anchored `F`,
-`B`, `BC` and `SUB` tokens, the passes 2..K with the stop condition, the full verdicts
-as the anchors of the next pass, `ContributorRules`, `MIXED` and `LIKELY_LIBRARY`, and
-the codes `M-PARTIAL`/`M-WEAK-METHOD`/`M-PRIMARY-UNKNOWN` belong to the stage 4. The
-`passes` parameter of `MatchOptions` stays 1 here.
+The stage 4 turned the plan section 4.5 into code: the evidence of a class without a
+verdict is its local tokens **plus** the relational tokens the anchors bound so far
+spell, and after every pass the full verdicts with an awarded name become the anchors of
+the next pass. The handler calls the second signature,
+`match(input, inputIndexes, baseIndexes, anchors)` — the relational indexes of the
+input, the relational indexes of the base and the anchor map in the
+`obfuscated → original` shape the `AnchorResolver` takes; the anchor map the caller
+passes is what the run starts from, the pass 0 adds the preserved names on top of it.
+The one-argument `match(Map)` stays the local baseline of the stage 3: the pass 0 and
+one pass, no relational reads — the form the tests of the stage 3 pin byte for byte.
+
+**Both sides of the base.** The relational reads are taken for the base as well as for
+the input, because the tokens compare in both directions:
+
+- **the input** — `KnownMatch` reads `Fingerprinter.relations` beside every fingerprint
+  over the same universe and builds `MatchIndexes.of(prints, relations)`; the matcher
+  resolves the tokens of every undecided class through the `AnchorResolver` with the
+  anchors bound so far (the pass 0 anchors and every full verdict the previous passes
+  named), so the `F`/`BC`/`SUB` tokens carry the *original* name of the anchor source;
+- **the base** — `KnownIndex` reads the relations of every variant in the same pass
+  that reads the fingerprint (the model is dropped after both stand), merges them per
+  binary name into the name-level `MatchIndexes` (empty fingerprints, relations only —
+  the `F`-token owners of the base are external and can be no anchor), and spells the
+  relational tokens of every variant through the `AnchorResolver` with the **identity
+  map** of the base: the name of every base class stands for itself. The own references
+  (`F`/`BC`/`SUB`) come from the read of the variant; the back links (`B`) are
+  name-level facts — the merged reads of every variant that references a member of the
+  name — so a token names every member of the class that any variant of any referencing
+  name touches. The tokens stand on the variants
+  (`KnownVariant.relationalTokens()`, `relations()`), with their own weight
+  (`relationalWeight()`, `fullWeight()` = local + relational).
+
+**The weights stay one system.** The relational tokens join the same document
+frequencies and the same postings as the local ones — they never collide (`BC`/`SUB`/`B`
+spell no local shape, and an anchored `F` carries the descriptor shape `L*;` a real
+descriptor never is) — so `df` of a relational token is the number of the variants
+whose relational read spells it, `N` is the variant count of the whole base, and the
+weight is `ln(N/max(1, df))` with the same `df = 0` policy, the same `DF_MAX` 3000
+posting cut and the same `RARE_DF` 20 rarity as the local tokens. The multiplicities
+follow the local rule exactly: a relational token repeated in one class counts with its
+multiplicity capped at `CAP` 3, on the input side into the evidence weight and on the
+candidate side into the variant weight. The weights of the local tokens do not move —
+`passes=1` reproduces the stage 3 report byte for byte (pinned on a synthetic base).
+
+**The chosen reading of the denominator of P — symmetric.** The plan says «local tokens
+plus relational through the current anchors» and leaves the candidate side open (the
+reading 4 of the stage file). The implementation extends both sides the same way: from
+the pass 2 on, the recall is the matched weight over the whole weight of the input side
+(local and relational evidence together) and the precision is the matched weight over
+the whole weight of the variant — its `fullWeight()`, the local tokens and the
+relational ones together. The shape «matched weight / the whole weight of its own side»
+survives on both shares; the alternative — keeping the precomputed local weight of the
+variant as the denominator — would let a candidate win on relational tokens it barely
+holds and would break the symmetry the two-directional comparison lives on. The
+thresholds of the decision cascade, the band over `altR`, the gap over score and the
+tie-break do not move.
+
+**The growth of the anchors.** After a pass whose next pass will read the map, every
+full verdict with an awarded name — the band shares one package and fits in `maxAlt`,
+so the plan calls the primary proven (the reading 1 of the stage file) — becomes an
+anchor: obfuscated name → the first element of `names()`. A verdict without a name
+(`M-NAME-AMBIGUOUS`, `M-TWO-KINDS`, the fired thresholds), a twin of a group and a
+class that lost the uniqueness (`M-TAKEN`) anchor nothing; a verdict-only or, later, a
+contributor-only match anchors nothing either. The growth is written into the result:
+`MatchResult.anchorsByPass()` carries the size of the map after every pass, and the
+summary spells it in the anchors line — `anchors: 5 (pass 0: 1, pass 1: 2, pass 2: 5)`.
+The map grows only while a next pass exists: at `passes=1` the run leaves the map where
+the pass 0 put it, which keeps the one-pass report identical to the stage 3.
+
+**The names of the anchors are protected.** The uniqueness of every pass claims the
+*original* name of every anchor — the pass 0 anchor its own name, a grown anchor the
+name it was awarded — and holds it with the highest claim there is against every
+claimant of every later pass: a singleton whose winner is an anchor-held name keeps the
+verdict and the numbers, loses the name and takes `M-TAKEN`. A decided class keeps its
+report row with its numbers; from the pass that named it on it is an anchor and is not
+re-decided. The twins are recomputed inside every pass over the classes that pass still
+decides — two identical fingerprints decided by the same pass form one group and take
+no name and no `M-TAKEN`; a later identical fingerprint meets the anchor claim of the
+earlier winner and takes `M-TAKEN`, because the name was already given out — the
+growth makes the awards monotonic.
+
+**The stop condition.** The run stops when a pass adds no new full verdict — no new
+anchor — or after `passes` passes, whichever comes first. The ceiling is the
+`passes` parameter; the anchor record shows how many passes ran. The passes are also
+the place where the matcher keeps its cost flat: a class whose relational reads touch
+none of the anchors added since its last decision decides identically to that pass —
+its decision is reused (the pre-twins state is kept per class), and only the classes
+the new anchors can move are decided again. The reuse is a pure optimization: the
+rendered report of a run is the same as with every class decided from scratch every
+pass, which the tests of the stage pin both ways.
+
+**The default of `passes` is six.** The plan section 4.5 bounds the passes at K ≤ 6
+with the stop condition; the appendix B re-runs carried the K ≤ 6 of the prototype into
+the safe default («the token V and K ≤ 6 passed the repeated run on two builds: +32
+LIBRARY, the false verdicts 1 → 0»), and the `safe-r60` profile of the fresh checks
+whose numbers the stage 3 published as its target carried `passes=6`. The default
+therefore moved from 1 to 6 in `MatchOptions.DEFAULT_PASSES`; `--rule passes=N` stays
+the override, and `passes=1` is the byte-compatible local baseline.
+
+**The relational passes are silent without anchors.** An empty anchor map gives no
+relational token anywhere — the resolver answers nothing, the evidence stays local,
+the pass repeats the previous one and the stop condition ends the run. `passes=6`
+over a base with no material changes no verdict, and `usePreservedNames=false` drops
+only the free anchors of the pass 0: the anchors the passes grew stay, and the
+relational gains through them happen exactly as with the preserved names on.
+
+The `ContributorRules`, the `MIXED` verdict and the weakened wave `LIKELY_LIBRARY`,
+and the codes `M-PARTIAL`/`M-WEAK-METHOD`/`M-PRIMARY-UNKNOWN` are still the tasks
+4.2–4.4.
 
 ## The report and the problems (task 3.3)
 
@@ -747,21 +853,24 @@ census of the blockers can join them with the truth by the name.
 unknown key or a value that does not parse is a wrong command line, exit 2, nothing
 read; the platform names come from `--platform` and shape the one `Fingerprinter` both
 sides are read with; the base is built by `KnownIndex.Builder` from the `--known` and
-`--known-app` sources; the input is loaded through a `ClassSpace` per artifact — the
-base entry of every node, the module descriptors left out, one binary name per class,
-since a repeat inside an input is an error unlike in the base — and fingerprinted over
-the whole set of the names of the input; the `Matcher` runs; the truth is built only
-when a mapping was given; `MatchReport` writes the TSV and hands the summary its
-counters. The summary lists the inputs, the base with its diagnostics count when there
-are any, the platform, the effective options serialized in the `rules:` line, the
+`--known-app` sources — the relational reads and the anchored tokens of the variants
+are taken in the same run, with the identity map of the base; the input is loaded
+through a `ClassSpace` per artifact — the base entry of every node, the module
+descriptors left out, one binary name per class, since a repeat inside an input is an
+error unlike in the base — and fingerprinted *and* relationally read over the whole set
+of the names of the input, the `MatchIndexes` of the input built beside the
+fingerprints; the `Matcher` runs its passes over both sides' indexes; the truth is
+built only when a mapping was given; `MatchReport` writes the TSV and hands the summary
+its counters. The summary lists the inputs, the base with its diagnostics count when
+there are any, the platform, the effective options serialized in the `rules:` line, the
 verdict counters, the reason counters with the counts descending and the codes
-breaking the ties, the anchors and the twin groups, the report path — then, with
-`--expect-mapping`, the metrics of the evaluation against the same gates as before
-(false `LIBRARY` on application truth over 1%, any wrong-kind name — exit 1), and the
-`RESULT:` line. On the bench stand the whole run — the base of 17 536 variants, the
-input of 3 969 classes, the match and the evaluation — finishes in about a minute and
-a half, the build of the base taking most of it; the report of two runs over one
-command line is byte-identical.
+breaking the ties, the anchors with the per-pass growth, the twin groups, the report
+path — then, with `--expect-mapping`, the metrics of the evaluation against the same
+gates as before (false `LIBRARY` on application truth over 1%, any wrong-kind name —
+exit 1), and the `RESULT:` line. On the bench stand the whole run — the base of 17 536
+variants, the input of 3 969 classes, the match and the evaluation — finishes in about
+a minute and a half, the build of the base taking most of it; the report of two runs
+over one command line is byte-identical.
 
 ## The acceptance of the stage 3 (task 3.4)
 
@@ -844,5 +953,64 @@ and the self-evaluation — takes about two minutes on the development machine (
 (16 698 variants, 53 anchors). The report of the run is byte-identical across runs and
 across sessions: the acceptance test re-writes it twice per invocation and compares the
 bytes, and the file matched the report of the stage 3.3 verification byte for byte.
+
+## The relational passes and the growth of the anchors (task 4.1)
+
+The stage 4 turned the safe default to `passes` 6 and re-pinned the bench. The numbers
+below were measured 2026-12-13 on the same dataset (`fresh-2026-12-12`, the command
+lines in [functions/07](../functions/07-known-class-match.md)); the bench test
+published them on its first run with the explicit cause «the numbers are not taken
+yet» and pins them now — the protocol of the stage, never an assignment.
+
+| run | полнота LIBRARY | ложных LIBRARY на APP | wrong other-kind | full / exact primary | якоря |
+|---|---|---|---|---|---|
+| stage 4, с APP-базой | **636 из 3 332 (19.0%)** | **1 из 573 (0.1%)** | **0** | 619 / 606 (97.8%) | 704, по проходам 120 → 622 → 694 → 701 → 703 → 704 |
+| stage 4, libonly | 637 из 3 332 (19.1%) | 2 из 573 (0.3%) | 0 | — | 581, по проходам 53 → 506 → 572 → 578 → 580 → 581 |
+
+Against the stage 3 baseline of the same command line (recall 563 = 16.8%, false 1,
+wrong-kind 0, full 544, exact 532 = 97.7%): the relational passes add **+73 recall
+(+2.2 п. п.)** while the false verdicts stay at **one** — the hard gates of the section
+6 hold with the same margin as the stage 3. The primary names grow with the recall
+(619 full rows, 97.8% exact — the same 97%+ band). The vendored classes still take no
+LIBRARY verdict (the pass 0 anchors of the typed base answer APP). The libonly
+direction holds as before: without the APP base the false verdicts grow (2 against 1).
+
+The fixtures of the stage 1 (`KnownMatchAcceptanceTest`, the `r8-fixtures` group) hold
+their gates over the new default: renaming 10 of 11, optimizing 3 of 6 — as pinned —
+and shrinking **10 of 10** (the pin of 9 carries it with its slack of one class; the
+growth is the measured fact the relational passes bring to the fixture, false 0,
+wrong-kind 0, exact 100% everywhere).
+
+The growth of the anchor map by the passes shows where the recall comes from: the pass
+1 of local tokens names 622 − 120 = 502 classes (the anchors grow 120 → 622 after it),
+the first relational pass adds 72 (→ 694), and the next passes trickle 7, 2, 1 — the
+stop condition would end the run on its own once the growth stops, here the ceiling of
+six passes ran out first. The `anchors:` line of the summary spells the same record.
+
+The census of the blockers moves with the recall (the CLI truth reading of the run,
+637 APP-truth classes without the vendored prefixes): `M-STRUCTURE` 1190 (the stage 3
+had 1081 — the relational evidence changes the best candidate of some classes to an
+incompatible one), `M-RECALL` 1039 (1079), `M-RARE` 475 (568), `M-WEAK-EVIDENCE` 370
+(498), `M-AMBIGUOUS` 120 (48), `M-NAME-AMBIGUOUS` 54 (50), `M-TAKEN` 8 (7),
+`M-NO-CANDIDATE` 7 (13), `M-TWO-KINDS` 2 (3) — the classes the passes decided came
+mostly from the former `M-WEAK-EVIDENCE`, `M-RARE` and `M-RECALL` masses, whose
+evidence the anchored tokens completed. The distribution the acceptance of the stage
+(4.5) reads beside its own numbers.
+
+The cost of the stage 4, measured on the same machine: the base build with the
+relational reads and the anchored tokens of the variants is **~2:00** (123 s in the
+bench suite JVM; 82–100 s in a warm single probe; the combined `Fingerprinter.read`
+walk keeps the relational reads near the cost of the fingerprint pass itself — two
+passes over every `code[]` became one), the input read with its relations ~22 s, and
+the match over the six passes **~1:34** — 35–37 s for each of the first two passes (the
+second is the first relational one), ~18 s for the third and seconds after that,
+because a class whose relational reads touch none of the anchors added since its last
+decision reuses that decision (a pure optimization — the rendered report is the same as
+with every class decided from scratch). The whole CLI run over the dataset — the base,
+the input, the match, the report and the self-evaluation — takes **2:36 wall clock**
+(the stage 3 took 2:06 — the price of the five extra passes), exits 0 with
+`RESULT: OK`, and peaks at **~2.4 GB RSS** (the stage 3 measured ~4.2 GB); the bench
+suite, which builds the base three times and runs the matcher six times inside one
+JVM, peaks near 6 GB there.
 
 *Last updated: 2026-12-13*

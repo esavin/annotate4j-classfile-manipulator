@@ -16,24 +16,26 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 /**
- * The dataset acceptance of the stage 3 (task 3.4): the real {@code KnownMatch} run over
- * the bench dataset end to end — the 104 library jars of {@code known/lib} as the
- * {@code --known} sources, {@code app-classes.jar} as {@code --known-app}, the
- * {@code obf-release.jar} as the input, the mapping of the dataset given for
- * {@code --expect-mapping} — over the safe defaults of the plan (D14: {@code minR} 0.60,
- * no wave2, one pass). The hard gates of the plan section 6 are asserted as they stand:
- * no more than 1% false {@code LIBRARY} on the application truth and never a wrong-kind
- * name; the recall and the accuracy of the primary names are pinned at their measured
- * place. The run without the application base (libonly) publishes beside it: without the
- * APP base the false verdicts grow — the direction the fresh checks of 2026-12-12 taught
- * for the prototype — and the two runs of one command line write byte-identical reports.
+ * The dataset acceptance of the stage 3 (task 3.4; re-pinned by the stage 4, task 4.1):
+ * the real {@code KnownMatch} run over the bench dataset end to end — the 104 library
+ * jars of {@code known/lib} as the {@code --known} sources, {@code app-classes.jar} as
+ * {@code --known-app}, the {@code obf-release.jar} as the input, the mapping of the
+ * dataset given for {@code --expect-mapping} — over the safe defaults of the plan (the
+ * stage 4 default: {@code minR} 0.60, {@code passes} 6 with the relational passes and
+ * the growing anchors, no wave). The hard gates of the plan section 6 are asserted as
+ * they stand: no more than 1% false {@code LIBRARY} on the application truth and never
+ * a wrong-kind name; the recall and the accuracy of the primary names are pinned at
+ * their measured place. The run without the application base (libonly) publishes beside
+ * it: without the APP base the false verdicts grow — the direction the fresh checks of
+ * 2026-12-12 taught for the prototype — and the two runs of one command line write
+ * byte-identical reports.
  *
  * <p>The numbers are not assigned in advance: the first run publishes them on stdout,
  * the constants pin them afterwards. Until the pins stand the tests fall with the
- * explicit cause that the numbers are not taken yet. Runs only when {@code bench.dataset}
- * names the dataset directory (the aligned dataset of the plan decision D26, the manifest
- * of 2026-12-12); without it the class says so explicitly and skips, and the ordinary
- * offline build stays green.
+ * explicit cause that the numbers are not taken yet. Runs only when {@code
+ * bench.dataset} names the dataset directory (the aligned dataset of the plan decision
+ * D26, the manifest of 2026-12-12); without it the class says so explicitly and skips,
+ * and the ordinary offline build stays green.
  *
  * @author Eugene Savin
  */
@@ -45,21 +47,24 @@ public class KnownMatchBenchTest {
 
     /**
      * The measured numbers of 2026-12-13 on {@code fresh-2026-12-12} (the safe default
-     * with the application base): the LIBRARY verdicts on the library truth (the recall),
-     * the false LIBRARY verdicts on the application truth, the full rows with a unique
-     * primary original outside the synthesized classes and of them the rows whose first
-     * name is that primary. The false counts are pinned exactly — every change of a
-     * safety number is loud; the recall and the names carry an interval of about one
-     * percentage point of their denominators, since the dataset is fixed by its manifest
-     * and the run is byte-deterministic (two runs of this very test write byte-identical
-     * reports), so the interval only admits a small implementation drift.
+     * of the stage 4 with the application base: {@code passes} 6, the relational passes
+     * 2..K): the LIBRARY verdicts on the library truth (the recall), the false LIBRARY
+     * verdicts on the application truth, the full rows with a unique primary original
+     * outside the synthesized classes and of them the rows whose first name is that
+     * primary. The false counts are pinned exactly — every change of a safety number is
+     * loud; the recall and the names carry an interval of about one percentage point of
+     * their denominators, since the dataset is fixed by its manifest and the run is
+     * byte-deterministic (two runs of this very test write byte-identical reports), so
+     * the interval only admits a small implementation drift. The stage 3 baseline of the
+     * same command line was recall 563 (16.8%), full 544, exact 532; the stage 4 took
+     * the recall to 636 (19.0%) with the false verdicts staying at one.
      */
-    private static final long PINNED_RECALL = 563;
+    private static final long PINNED_RECALL = 636;
     private static final long RECALL_SLACK = 35;
     private static final long PINNED_FALSE = 1;
-    private static final long PINNED_FULL = 544;
+    private static final long PINNED_FULL = 619;
     private static final long FULL_SLACK = 20;
-    private static final long PINNED_EXACT = 532;
+    private static final long PINNED_EXACT = 606;
     private static final long EXACT_SLACK = 25;
     /** The libonly numbers: the false verdicts grow without the APP base. */
     private static final long PINNED_LIBONLY_FALSE = 2;

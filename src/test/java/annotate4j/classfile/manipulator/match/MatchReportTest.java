@@ -181,6 +181,20 @@ public class MatchReportTest {
                 "the header, one row per class in the sorted order of the names, one newline at the end");
     }
 
+    public void theAnchorsLineSpellsTheCountsByPass() {
+        Map<String, MatchResult.ClassMatch> classes = new TreeMap<>();
+        classes.put("a/full", match("a/full", MatchResult.Verdict.LIBRARY, List.of("lib/X"),
+                List.of("lib/X"), "", 0, false, 1.0, 1.0, 2, 7.0));
+        // the per-pass record of the stage 4: the pass 0 count first, then the map after
+        // every pass a next pass followed — the stop left the last two entries equal
+        MatchResult grown = new MatchResult(new TreeMap<>(classes),
+                new TreeMap<>(Map.of("kept/N", "kept/N", "a/full", "lib/X")),
+                MatchOptions.DEFAULTS, List.of(1, 1, 2, 2));
+        Assert.assertEquals(new MatchReport(grown, null).anchorsLine(),
+                "anchors: 2 (pass 0: 1, pass 1: 1, pass 2: 2, pass 3: 2)",
+                "the growth of the anchor map by the passes");
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /** One class of the input with the decision the test spells. */
