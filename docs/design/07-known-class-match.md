@@ -1521,7 +1521,12 @@ every found line a failure:
   new violation, a disappeared one, a warning the baseline did not hold — all are
   differences, exactly as in the `classes` mode of `RenameSweep` and the corpus tests
   of the renaming. A false difference from the dex2jar noise of the baseline is not
-  silently waived: the numbers are published and the owner is asked;
+  silently waived: the numbers are published and the owner is asked. The one false
+  difference the dataset produced (2026-12-13) was a bug of the normalization, not of
+  the criterion: the applied `w3 → …/Android` prefix-mangled the state key of the
+  untouched `…/AndroidEngineContainer` in the back-normalization of the oracle state —
+  fixed on the boundaries of a name in `RenameOracles.back` (design 06), the criterion
+  unchanged; after the fix the dataset run publishes the jar (the follow-up commit);
 - `redumpDifferences` — the class files written again as they were read;
 - `staleTypes` and `referencesOutside` with the map «old → new» of the applied
   renames;

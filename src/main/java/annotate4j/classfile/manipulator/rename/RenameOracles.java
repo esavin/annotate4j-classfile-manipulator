@@ -354,21 +354,85 @@ public final class RenameOracles {
         return file.binaryName() + "@" + (file.version() == 0 ? "base" : Integer.toString(file.version()));
     }
 
-    /** The text with every new name replaced by the old one, the longest names first. */
-    private static String back(String text, Map<String, String> newToOld) {
+    /**
+     * The text with every new name replaced by the old one, the longest names first —
+     * but only where the name stands on the boundary of a name. The {@code $} of a
+     * nested name ({@code Outer$Inner}) is an identifier character and holds the
+     * replacement off, a letter, a digit and an underscore hold it off as well; the
+     * start and the end of the text and the separators ({@code ;}, {@code /}, {@code .},
+     * {@code @}, {@code (}, {@code )}, {@code [}, a space, …) stand on the boundary and
+     * let the replacement through, and the {@code L} of the descriptor form {@code
+     * L<name>;} wraps the whole name. This is the normalization the state of the
+     * validator compares with the baseline through; a replacement inside a longer name
+     * mangles the key of an untouched class — the dataset case of 2026-12-13, where the
+     * applied {@code w3 → io/ktor/client/engine/android/Android} turned the key of the
+     * untouched {@code io/ktor/client/engine/android/AndroidEngineContainer@base} into
+     * {@code w3EngineContainer@base} and the strict criterion saw two false differences.
+     */
+    static String back(String text, Map<String, String> newToOld) {
         if (newToOld.isEmpty()) {
             return text;
         }
         List<String> names = new ArrayList<String>(newToOld.keySet());
         names.sort((one, other) -> Integer.compare(other.length(), one.length()));
         for (String name : names) {
-            text = text.replace(name, newToOld.get(name));
+            text = replaceOnBoundaries(text, name, newToOld.get(name));
             String dotted = name.replace('/', '.');
             if (!dotted.equals(name)) {
-                text = text.replace(dotted, newToOld.get(name).replace('/', '.'));
+                text = replaceOnBoundaries(text, dotted, newToOld.get(name).replace('/', '.'));
             }
         }
         return text;
+    }
+
+    /** Replaces every occurrence of the name that begins and ends on the boundary of a name. */
+    private static String replaceOnBoundaries(String text, String name, String replacement) {
+        if (text.length() < name.length() || text.isEmpty()) {
+            return text;
+        }
+        int at = text.indexOf(name);
+        if (at < 0) {
+            return text;
+        }
+        StringBuilder out = new StringBuilder(text.length());
+        int start = 0;
+        while (at >= 0) {
+            int end = at + name.length();
+            if (onBoundary(text, at, end)) {
+                out.append(text, start, at).append(replacement);
+                start = end;
+            }
+            at = text.indexOf(name, Math.max(end, at + 1));
+        }
+        out.append(text, start, text.length());
+        return out.toString();
+    }
+
+    /**
+     * Whether the occurrence at {@code [begin, end)} begins and ends on the boundary of
+     * a name: before it the start of the text, a non-identifier character, or the {@code
+     * L} of the descriptor form {@code L<name>;}; after it the end of the text or a
+     * non-identifier character. An identifier character is a letter, a digit, {@code _}
+     * or {@code $} — the {@code $} of {@code Outer$Inner} is one, so the nested name
+     * never matches its simple name; the separators are not, so {@code a/b} matches in
+     * {@code a/b/c} (the {@code /} of the package separator, the reading of the owner)
+     * and {@code com.foo.Base} matches in {@code com.foo.Base.toString()}.
+     */
+    private static boolean onBoundary(String text, int begin, int end) {
+        if (begin > 0) {
+            char before = text.charAt(begin - 1);
+            if ((Character.isLetterOrDigit(before) || before == '_' || before == '$')
+                    && before != 'L') {
+                return false;
+            }
+        }
+        if (end < text.length()) {
+            char after = text.charAt(end);
+            if (Character.isLetterOrDigit(after) || after == '_' || after == '$') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static byte[] dump(ClassFile model) {

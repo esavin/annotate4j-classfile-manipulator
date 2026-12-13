@@ -483,6 +483,28 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
   platform as its parent can not load, verify or initialize, with the kind of the failure.
 - `postLinkDifferences(expected, found)`: the differences between the snapshot the
   renaming expects and the snapshot of the linker built after the application.
+- `back(text, newToOld)`: the normalization the state compares with the baseline
+  through — every new name of an applied rename written back to its old one, the
+  longest names first, **but only on the boundary of a name**. An identifier character
+  before or after the match (a letter, a digit, `_`, `$`) holds the replacement off:
+  the `$` of a nested name (`Outer$Inner`) never matches its simple name, and no
+  replacement ever happens inside a longer class name. The boundaries are the start
+  and the end of the text, the non-identifier characters (`;`, `/`, `.`, `@`, `(`,
+  `)`, `[`, a space, …), and the `L` of the descriptor form `L<name>;` wraps the whole
+  name and lets the replacement through. The slash is a boundary on both sides: the
+  applied `a/b` replaces in `a/b/c` (the package separator) and does not replace in
+  `Base2`, `Base_x` or `Outer$Inner`.
+- **The precedent of the boundary** (the dataset of 2026-12-13): the applied rename
+  `w3 → io/ktor/client/engine/android/Android` is a prefix of the untouched anchor
+  `io/ktor/client/engine/android/AndroidEngineContainer`; the plain `String.replace`
+  of the first normalization turned the state key of the untouched class into
+  `w3EngineContainer@base`, and the strict criterion of the known-class match (design
+  07) refused the publication of a jar that was green by every other oracle — two
+  false differences (`a file of the baseline is gone` / `a file the baseline does not
+  hold`). The replacement on the boundaries of a name is the fix; the strict criterion
+  `newViolations(...).isEmpty()` stands unchanged, and the forward rewriting of a
+  descriptor never had the disease — `Descriptors.rewrite` reads the type names whole
+  and maps them through exact lookups (`RenameOraclesBoundaryTest`).
 
 ### What a changed file can not tell
 - **An attribute the specification does not define** (`W-OPAQUE-ATTRIBUTE`) may read any
@@ -689,5 +711,5 @@ described with the corpus ([Test Corpus](./02-test-corpus.md)).
 
 ---
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-13*
 *Areas: annotate4j.classfile.utils, annotate4j.classfile.manipulator.rename, annotate4j.classfile.manipulator.link, annotate4j.classfile.manipulator.space*

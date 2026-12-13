@@ -354,6 +354,8 @@ final class KnownMatchApply {
         }
         // the strict criterion: the state of the validator must equal the baseline with
         // the names written back — new violations and disappeared ones are differences
+        // (the back-normalization replaces on the boundaries of a name: design 06, the
+        // precedent of the prefix collision of the dataset of 2026-12-13)
         found.addAll(RenameOracles.newViolations(baseline, RenameOracles.state(reloaded, newToOld)));
         found.addAll(RenameOracles.redumpDifferences(reloaded));
         found.addAll(RenameOracles.staleTypes(reloaded, kept));

@@ -103,6 +103,49 @@ public class KnownMatchApplyTest {
             }
             """;
 
+    /** The original the obfuscated w3 explains: the name is a prefix of the neighbor's. */
+    private static final String ANDROID = """
+            package pkg;
+
+            public class Android {
+                public String os() {
+                    return "android-os";
+                }
+
+                public String sdk() {
+                    return "android-sdk";
+                }
+            }
+            """;
+
+    /** The preserved-name class whose name holds the applied name as a prefix. */
+    private static final String CONTAINER = """
+            package pkg;
+
+            public class AndroidEngineContainer {
+                public String engine() {
+                    return "container-engine";
+                }
+
+                public String factory() {
+                    return "container-factory";
+                }
+            }
+            """;
+
+    /** The obfuscated mirror of the original Android: the dataset case, at home scale. */
+    private static final String W3 = """
+            public class w3 {
+                public String os() {
+                    return "android-os";
+                }
+
+                public String sdk() {
+                    return "android-sdk";
+                }
+            }
+            """;
+
     /** The holder of the string the wave test needs. */
     private static final String RC_ONE = """
             package lib.rc;
@@ -227,6 +270,8 @@ public class KnownMatchApplyTest {
     private static Path accessInput;
     private static Path relInput;
     private static Path waveInput;
+    private static Path prefixBase;
+    private static Path prefixInput;
     /** The sources of the relational input, kept for the variants of the fixture. */
     private static Map<String, String> relInputSources;
 
@@ -333,6 +378,21 @@ public class KnownMatchApplyTest {
         access.put("a/Hidden.java", HIDDEN_LIKE);
         access.put("a/Use.java", USE);
         accessInput = jarOf(ClassFileFixtures.compileDirectory(access, "--release", "8"), "access-input.jar");
+
+        // the prefix collision of the dataset (the follow-up to the tasks 5.1/5.2): the
+        // applied name pkg/Android is a prefix of the preserved name
+        // pkg/AndroidEngineContainer, and the post-check must stay green on it
+        Map<String, String> prefixBase = new LinkedHashMap<>();
+        prefixBase.put("pkg/Android.java", ANDROID);
+        prefixBase.put("pkg/AndroidEngineContainer.java", CONTAINER);
+        fillers(prefixBase);
+        this.prefixBase = jarOf(ClassFileFixtures.compileDirectory(prefixBase, "--release", "8"),
+                "prefix-base.jar");
+        Map<String, String> prefixInput = new LinkedHashMap<>();
+        prefixInput.put("w3.java", W3);
+        prefixInput.put("pkg/AndroidEngineContainer.java", CONTAINER);
+        this.prefixInput = jarOf(ClassFileFixtures.compileDirectory(prefixInput, "--release", "8"),
+                "prefix-input.jar");
     }
 
     /** A jar over one compiled directory. */
@@ -718,6 +778,35 @@ public class KnownMatchApplyTest {
     }
 
     // ------------------------------------------------------------------ signatures
+
+    public void thePrefixCollisionOfTheDatasetStaysGreen() throws Exception {
+        // the dataset case of 2026-12-13 at home scale: the applied name pkg/Android is
+        // a prefix of the preserved name pkg/AndroidEngineContainer — the state keys of
+        // the oracle must not mangle the neighbor, and the post-check must stay green
+        Path work = Files.createTempDirectory("known-match-apply");
+        Path out = work.resolve("out.jar");
+        Path report = work.resolve("match-report.tsv");
+        ByteArrayOutputStream sink = new ByteArrayOutputStream();
+        int exitCode = new KnownMatch().run(new String[]{
+                "--known", prefixBase.toString(), "--report", report.toString(),
+                "--rename", out.toString(), prefixInput.toString()},
+                new PrintStream(sink, true, StandardCharsets.UTF_8));
+        String summary = sink.toString(StandardCharsets.UTF_8);
+        Assert.assertEquals(exitCode, 0, summary);
+        Assert.assertTrue(summary.endsWith("RESULT: OK\n"), summary);
+        Assert.assertTrue(summary.contains("publish: " + out), "the destination is published: " + summary);
+        Assert.assertTrue(summary.contains("rename: requested 2, applied 1, refused 0"), summary);
+        Assert.assertTrue(Files.exists(out));
+        Map<String, byte[]> written = unpacked(out);
+        Assert.assertTrue(written.containsKey("pkg/Android.class"), written.keySet().toString());
+        Assert.assertTrue(written.containsKey("pkg/AndroidEngineContainer.class"), written.keySet().toString());
+        Assert.assertFalse(written.containsKey("w3.class"), written.keySet().toString());
+        List<String> lines = Files.readAllLines(applyReportOf(report), StandardCharsets.UTF_8);
+        Assert.assertEquals(lines, List.of(
+                "obf\taction\tnew\tcode",
+                "pkg/AndroidEngineContainer\tKEPT\tpkg/AndroidEngineContainer\t",
+                "w3\tRENAMED\tpkg/Android\t"), lines.toString());
+    }
 
     public void renamingASignedJarRemovesTheSignatures() throws Exception {
         Path work = Files.createTempDirectory("known-match-apply");
