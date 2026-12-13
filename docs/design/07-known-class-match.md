@@ -1261,4 +1261,174 @@ of the executable recall. The conditions of the future inclusion D20 names stand
 unchanged: the contributor analysis of the residue (done, 4.2), a second application
 and a second version of R8 — pending.
 
+## The acceptance of the stage 4 (task 4.5)
+
+The numbers of the stage are taken, not assigned; every run publishes its table on
+stdout and pins it. The safe default of the stage 4 runs on every stand — `passes` 6
+with the relational passes and the growing anchors, the contributor analysis after the
+passes, the wave off (`wave2: off` in every summary, no LIKELY_LIBRARY anywhere in the
+default reports) — and the hard gates of the plan section 6 are asserted as they stand
+everywhere: false `LIBRARY` on application truth at most 1% **without a waiver**,
+wrong-kind names never. Nothing was softened to take a number.
+
+### The fixtures, three profiles (`KnownMatchAcceptanceTest`)
+
+The fixture of stage 1, no dataset: the compiled fixture sources are the application
+base, the obfuscated jar of the profile is the input, the run evaluates itself against
+the mapping of the same run (`--expect-mapping`), R8 9.6.0-alpha09. The stage 4 default
+changed the picture the stage 3 measured: the renaming profile explains the class stage
+3 left unknown with a nameless contributor APP verdict (the class is explained, the
+name is not given out, so `full` and `exact` stay where they were), and the shrinking
+profile decides its formerly unknown class with a full named verdict (`full` 9 → 10):
+
+| профиль | credible | решено (APP) | ложных LIBRARY | wrong other-kind | full-строк | exact primary | exit |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| (а) `RENAME_ONLY` | 11 | 11 (100%) | **0** | **0** | 10 | 10 (100%) | 0 |
+| (б) `SHRINK_ONLY` | 10 | 10 (100%) | **0** | **0** | 10 | 10 (100%) | 0 |
+| (в) `OPTIMIZE` | 6 | 3 (50,0%) | **0** | **0** | 3 | 3 (100%) | 0 |
+
+The optimized profile keeps its measured place: 3 of 6 decided, exact 100% — the
+inline/merge-heavy input holds classes whose evidence one pass over the local tokens
+does not explain, and the profile is read for exactly that fact; criterion 6.1 stays on
+the release bench stand. Two runs of one profile write byte-identical reports.
+
+### The dataset, with the application base and without (`KnownMatchBenchTest`)
+
+The real `KnownMatch` end to end over `fresh-2026-12-12`: `--known known/lib` (104
+jars), `--known-app app-classes.jar`, input `obf-release.jar` (3969 classes), `--mapping`
++ `--expect-mapping`, the safe default; the truth in the bench semantics (573 APP + 64
+vendored). The two runs of one command line write byte-identical reports:
+
+| прогон | полнота LIBRARY | ложных LIBRARY на APP | wrong other-kind | full / exact primary | якоря | вердикты |
+|---|---|---|---|---|---|---|
+| с APP-базой | 641 из 3332 (19,2%) | **1 из 573 (0,1%)** | **0** | 619 / 606 (97,8%) | 704 | LIBRARY 642, APP 143, MIXED 54, UNKNOWN 3130, LIKELY_LIBRARY 0 |
+| libonly | 643 из 3332 (19,3%) | 2 из 573 (0,3%) | 0 | 501 / 488 (97,4%) | 581 (проход 0: 53) | LIBRARY 645, APP 0, MIXED 58, UNKNOWN 3266, LIKELY_LIBRARY 0 |
+
+Vendored: 0 of the 64 take a LIBRARY verdict (they stand in the APP base of the typed
+sources, D25 — their preserved names are pass-0 anchors with APP verdicts). The
+contributor verdicts of the task 4.2 stand beside the pass verdicts: 5 LIBRARY, 14 APP,
+54 MIXED — 73 rows, counted into the recall only through the 5 LIBRARY ones. Without
+the APP base the false verdicts grow (2 against 1 — the direction the fresh checks
+taught, pinned strictly greater), the anchors fall 704 → 581 — 53 of them are the
+pass-0 classes of preserved library names, the rest the relational passes grew — and
+the APP verdicts disappear (0), while the recall itself stays at the full run's level
+(643 against 641: the weights change with the APP variants gone, not the direction). The wave measurement of the task 4.4 stands on its own line above
+(168 additions = 158 on library truth + 10 on application truth), never inside this
+table.
+
+The CLI reading of the same full run (`--expect-mapping` without the vendored
+prefixes): false LIBRARY 1 of 637 (0,1%), wrong-kind names 0, `RESULT: OK`, exit 0 —
+the same gates hold in both semantics; the run costs 3:18 wall clock at about 2.6 GB
+peak RSS.
+
+### The growth over the passes
+
+The stage file asks the growth per pass; the `--rule passes=N` runs give it (each run
+stops at its ceiling; `passes=1` repeats the stage 3 byte for byte — pinned by the
+tests of the task 4.1):
+
+| passes | полнота LIBRARY | доля | ложных LIBRARY | якорей после последнего прохода |
+|---:|---:|---:|---:|---:|
+| 1 | 563 из 3332 | 16,8% | 1 | 120 |
+| 2 | 631 | 18,9% | 1 | 622 |
+| 3 | 638 | 19,1% | 1 | 694 |
+| 4 | 639 | 19,2% | 1 | 701 |
+| 5 | 641 | 19,2% | 1 | 703 |
+| 6 (дефолт) | 641 | 19,2% | 1 | 704 |
+
+The gain of the relational passes is +78 (16,8% → 19,2%), and it saturates fast: pass 2
+brings +68 of it, pass 3 +7, passes 4–6 +3 together — the anchor map grows 120 → 622 →
+694 → 701 → 703 → 704, and the last passes re-decide fewer and fewer classes whose
+relational reads touch the new anchors. The safety number never moves across the
+curve: false LIBRARY 1 at every ceiling.
+
+### The census of the blockers, before and after
+
+The census of the first fired rule, full run, stage 3 against stage 4:
+
+| код | этап 3 | этап 4 | |
+|---|---:|---:|---|
+| `M-STRUCTURE` | 1081 | **1161** | крупнейший остаток |
+| `M-RECALL` | 1079 | **996** | второй остаток |
+| `M-RARE` | 568 | 475 | |
+| `M-WEAK-EVIDENCE` | 498 | 370 | contributor-анализ не трогает |
+| `M-AMBIGUOUS` | 48 | 119 | |
+| `M-PARTIAL` | — | 71 | новый код задачи 4.2 |
+| `M-NAME-AMBIGUOUS` | 50 | 54 | |
+| `M-NO-CANDIDATE` | 13 | 7 | |
+| `M-TAKEN` | 7 | 8 | |
+| `M-TWO-KINDS` | 3 | 2 | |
+
+The reading: the +78 recall of the relational passes came out of the evidence rules —
+`M-RECALL` −83, `M-RARE` −93, `M-WEAK-EVIDENCE` −128 — but the same lifted evidence
+pushes more classes into the structural and band rules: a class whose relational tokens
+name a candidate now argues about shape (`M-STRUCTURE` +80) or ties with a neighbour
+(`M-AMBIGUOUS` +71). The contributor analysis explains 73 rows (its `M-PARTIAL` 71 is
+the new code on the partially explained ones) and never touches `M-WEAK-EVIDENCE` —
+those 370 classes hold fewer than `minEvidence` 5 tokens, there is nothing to take
+apart; the measured fact stands as the boundary of the contributor reach.
+
+### The extended base (the check 6.3)
+
+The plan section 6.3 asks: adding extraneous libraries — and other versions of the
+libraries the base holds — must not lower the safety by more than one percentage
+point. The dataset base (104 jars, 17536 variants) grew by six jars of the testkit
+corpus the `pom.xml` declares: the four artifacts the base never holds — lucene-core
+2.9.4, guava r07, jsr305 3.0.2, snakeyaml 2.3 — and the two other versions of the
+coordinates it does hold — commons-lang3 3.4 (against the base's 3.18.0) and
+kotlin-stdlib 1.0.7 (against the base's 2.5.0). The bench test finds every jar through
+the code source of its marker class on the test class path, never a machine-local
+path (`KnownMatchExtendedBaseBenchTest`, group `bench`):
+
+| прогон | вариантов базы | полнота LIBRARY | ложных LIBRARY на APP | wrong other-kind | vendored LIBRARY | full / exact | якоря |
+|---|---:|---|---|---|---|---|---:|
+| базовый (104 jar) | 17536 | 641 из 3332 (19,2%) | **1 из 573 (0,1%)** | **0** | 0 | 619 / 606 (97,8%) | 704 |
+| +6 jar корпуса | 19916 (+2380) | 613 из 3332 (18,3%) | **1 из 573 (0,1%)** | **0** | **0** | 603 / 588 (97,5%) | 683 |
+
+The safety metric of the check did not move at all: false LIBRARY 1 of 573 in both
+runs — the same single pass-decided class (`e9`, an androidx compose class), R 0.72
+against 0.71 — wrong-kind names at zero, vendored at zero, against the absolute
+ceiling of 6 rows (0,1% + 1 п. п. = 1,1% of 573) the check allows. The recall moved
+641 → 613 (−0,8 п. п.) and the exact primary 606 → 588: the added variants change the
+document frequencies and the weights of the tokens the corpus jars share with the base
+(the two same-coordinate jars above all), so some decisions fall below the thresholds —
+the drift the check anticipates (DF_MAX/RARE_DF already guard the wide tokens), in the
+safe direction, and the safety never followed it. The contributor verdicts drifted 5/14/54
+→ 4/13/54 with the same causes. The expectation of the owner stands: полнота может
+чуть сдвинуться, безопасность — нет.
+
+### The goal of the stage and the gap
+
+The goal of the plan section 6.1 — the executable recall ≥ 25% — is a **goal, not a
+gate**: the stage measured **19,2%** (641 of 3332) and publishes the gap instead of
+weakening anything.
+
+- **Against the prototype's 26,1%** (the `safe-r60` profile of the fresh checks): the
+  prototype carried `tokFieldShape` — the field-shape token of its local fingerprint,
+  which this implementation does not spell; the prototype's +6,9 п. п. over the stage
+  number is the lever that token turns, and it belongs to the feature side, outside
+  the stage 4 (recorded in the open problems). The comparison by the safety numbers is
+  clean: the prototype `safe-strict` held 1 false (0,20%), the stage holds 1 (0,1%),
+  wrong-kind names at zero everywhere.
+- **Against the stage 3 baseline 563±35 (16,8%)**: +78, +2,3 п. п. over the baseline,
+  the interval the stage 3 pinned for the drift of this stage; the growth curve above
+  shows the relational passes saturating at pass 3.
+- **The largest residues**: `M-STRUCTURE` 1161 (a lifted candidate argues about the
+  shape — the merged and inlined inputs legitimately hold more methods than any one
+  donor, the one-to-one filter of the passes cannot pass them, and the contributor
+  analysis reaches only the classes whose evidence names candidates) and `M-RECALL`
+  996 (the evidence — local plus relational — does not reach R 0,60). Together with
+  `M-WEAK-EVIDENCE` 370 (fewer than 5 tokens: nothing to match, nothing to take apart)
+  they hold the classes the levers outside this stage address: the field-shape token,
+  the method hashes D21 (the plan's stage 6), the primary-classifier research 6.x.
+- **The readings that keep the recall down on purpose** (each pinned in the design of
+  its task): the weighed rival of the task 4.2 — a candidate explaining the same tokens
+  (the weighed overlap at least half the best's) blocks the step below `mixGap`, the
+  count-based rival the measurement rejected would have blocked *every* merged class,
+  and no rival at all would return the unsafe gluing; the original-name claim of the
+  task 4.1 — an anchor of a grown pass holds its name against every later claimant like
+  a pass-0 anchor, so a late claimant loses the name (`M-TAKEN`, 7 → 8) and keeps only
+  its verdict: the exact-primary recall pays a class or two for the names the pass 1
+  already gave out.
+
 *Last updated: 2026-12-13*

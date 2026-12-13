@@ -501,4 +501,53 @@ report is evaluated against the baseline report of the safe default, the additio
 counted with their truth kinds beside them — the bench test runs it as a measurement
 and pins the counts separately, the default pins never reading the wave.
 
+## The acceptance runs of the stage 4 (task 4.5)
+
+The stage 4 numbers stand behind three runs; every one repeats the safe default of the
+implementation (`passes` 6, the contributor analysis, the wave off — the `rules:` line
+of every summary spells it), and the hard gates are asserted as they stand everywhere:
+false `LIBRARY` on application truth at most 1% without a waiver, wrong-kind names
+never.
+
+- **The fixtures ×3** (`KnownMatchAcceptanceTest`, group `r8-fixtures`, no dataset —
+  the command above): the run of every profile evaluates itself against the mapping of
+  the same run; the gates and the measured table of the three profiles are asserted in
+  `docs/design/07-known-class-match.md` (the acceptance of the stage 4).
+- **The dataset, three directions** (`KnownMatchBenchTest`, group `bench`): the full
+  run, the libonly run and the wave measurement of the section above — the tables in
+  design/07. The full run twice writes byte-identical reports.
+- **The extended base, the check 6.3** (`KnownMatchExtendedBaseBenchTest`, group
+  `bench`): the full command line with six more `--known` sources — the four corpus
+  artifacts the dataset base never holds (lucene-core 2.9.4, guava r07, jsr305 3.0.2,
+  snakeyaml 2.3) and the two other versions of the coordinates it does hold
+  (commons-lang3 3.4 against the base's 3.18.0, kotlin-stdlib 1.0.7 against the base's
+  2.5.0):
+
+```bash
+java -cp <manipulator classes>:<annotate4j-core jar>:<annotate4j-classfile jar> \
+    annotate4j.classfile.manipulator.handler.KnownMatch \
+    --known fresh-2026-12-12/known/lib \
+    --known <repo>/org/apache/lucene/lucene-core/2.9.4/lucene-core-2.9.4.jar \
+    --known <repo>/com/google/guava/guava/r07/guava-r07.jar \
+    --known <repo>/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar \
+    --known <repo>/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar \
+    --known <repo>/org/apache/commons/commons-lang3/3.4/commons-lang3-3.4.jar \
+    --known <repo>/org/jetbrains/kotlin/kotlin-stdlib/1.0.7/kotlin-stdlib-1.0.7.jar \
+    --known-app fresh-2026-12-12/app-classes.jar \
+    --mapping fresh-2026-12-12/mapping.txt --expect-mapping \
+    --report match-report-extended.tsv \
+    fresh-2026-12-12/obf-release.jar
+```
+
+The bench test finds the six jars through the code source of one marker class per
+artifact on the test class path (the corpus versions the `pom.xml` declares), so the
+command is never a machine-local guess. The safety metric of the check: the false
+`LIBRARY` verdicts on application truth stay within one percentage point of the
+baseline share — measured 1 of 573, the same single class as without the extra jars;
+wrong-kind names at zero. The recall may drift a little (the added variants change the
+document frequencies of the shared tokens; measured 641 → 613, the safe direction) —
+the tables in design/07. The per-pass growth of the relational passes reads from the
+`--rule passes=N` runs: `passes=1` repeats the stage 3 byte for byte, the anchors line
+of the summary spells the map size after every pass.
+
 *Last updated: 2026-12-13*
