@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -262,8 +263,57 @@ public class KnownMatchApplyTest {
             }
             """;
 
+    // ------------------------------------------------- the mixed fixture
+
+    /** A library donor: two methods over two distinctive strings. */
+    private static String donor(String pkg, String name, String one, String two) {
+        return "package " + pkg + ";\n\npublic class " + name + " {\n"
+                + "    public String first() {\n        return \"" + one + "\";\n    }\n\n"
+                + "    public String second() {\n        return \"" + two + "\";\n    }\n}\n";
+    }
+
+    /** A heavy donor: thirty methods over thirty distinctive strings. */
+    private static String big(String pkg, String name) {
+        StringBuilder out = new StringBuilder("package ").append(pkg)
+                .append(";\n\npublic class ").append(name).append(" {\n");
+        for (int i = 1; i <= 30; i++) {
+            out.append("    public String m").append(i)
+                    .append("() { return \"big-").append(i).append("\"; }\n");
+        }
+        return out.append("}\n").toString();
+    }
+
+    /** The merged input class: two donors explain four of its five strings. */
+    private static final String PART_MIX = """
+            package a;
+
+            public class PartMix {
+                public String m0() {
+                    return "alpha-one";
+                }
+
+                public String m1() {
+                    return "alpha-two";
+                }
+
+                public String m2() {
+                    return "beta-one";
+                }
+
+                public String m3() {
+                    return "beta-two";
+                }
+
+                public String m4() {
+                    return "part-own";
+                }
+            }
+            """;
+
     private static Path libBase;
     private static Path hubBase;
+    private static Path mixedBase;
+    private static Path mixedInput;
     private static Path waveLibBase;
     private static Path waveAppBase;
     private static Path happyInput;
@@ -345,6 +395,24 @@ public class KnownMatchApplyTest {
         waveLib.put("lib/kk/KindA.java", KIND.formatted("lib.kk", "KindA"));
         fillers(waveLib);
         waveLibBase = jarOf(ClassFileFixtures.compileDirectory(waveLib, "--release", "8"), "wave-lib-base.jar");
+
+        // the mixed fixture: the merged class over two donors and an own string is
+        // explained by the contributor analysis as MIXED (M-PARTIAL, no name), the
+        // mirror of Clean beside it is a full row with a name
+        Map<String, String> mixedLib = new LinkedHashMap<>();
+        mixedLib.put("lib/donor/Alpha.java", donor("lib.donor", "Alpha", "alpha-one", "alpha-two"));
+        mixedLib.put("lib/donor/Beta.java", donor("lib.donor", "Beta", "beta-one", "beta-two"));
+        mixedLib.put("lib/rival/Ra.java", donor("lib.rival", "Ra", "rival-one", "rival-two"));
+        mixedLib.put("lib/rival/Rb.java", donor("lib.rival", "Rb", "rival-one", "rival-two"));
+        mixedLib.put("lib/clean/Clean.java", CLEAN);
+        mixedLib.put("lib/bg/Big.java", big("lib.bg", "Big"));
+        fillers(mixedLib);
+        mixedBase = jarOf(ClassFileFixtures.compileDirectory(mixedLib, "--release", "8"), "mixed-base.jar");
+        Map<String, String> mixedSources = new LinkedHashMap<>();
+        mixedSources.put("a/PartMix.java", PART_MIX);
+        mixedSources.put("a/Clean.java", CLEAN.replace("lib.clean", "a"));
+        mixedInput = jarOf(ClassFileFixtures.compileDirectory(mixedSources, "--release", "8"), "mixed-input.jar");
+
         Map<String, String> waveApp = new LinkedHashMap<>();
         waveApp.put("app/kk/KindB.java", KIND.formatted("app.kk", "KindB"));
         waveAppBase = jarOf(ClassFileFixtures.compileDirectory(waveApp, "--release", "8"), "wave-app-base.jar");
@@ -516,6 +584,62 @@ public class KnownMatchApplyTest {
         Assert.assertEquals(lines, List.of(
                 "obf\taction\tnew\tcode",
                 "a/Clean\tRENAMED\tlib/clean/Clean\t"), lines.toString());
+    }
+
+    /**
+     * The mixed border of the acceptance checklist (the plan, the stage 5 check): a
+     * {@code MIXED} row carries no name by construction, so it gives no request, is
+     * never renamed, spells no mapping line and lands in the rest part of the split.
+     */
+    public void aMixedRowGivesNoRequestAndStaysOutOfTheLibraryPart() throws Exception {
+        Path work = Files.createTempDirectory("known-match-mixed");
+        Path out = work.resolve("out.jar");
+        Path report = work.resolve("match-report.tsv");
+        Path mapping = work.resolve("applied-mapping.txt");
+        Path split = Files.createDirectory(work.resolve("split"));
+        ByteArrayOutputStream sink = new ByteArrayOutputStream();
+        int exitCode = new KnownMatch().run(new String[]{
+                "--known", mixedBase.toString(), "--report", report.toString(),
+                "--rename", out.toString(), "--mapping-out", mapping.toString(),
+                "--split", split.toString(), mixedInput.toString()},
+                new PrintStream(sink, true, StandardCharsets.UTF_8));
+        String summary = sink.toString(StandardCharsets.UTF_8);
+        Assert.assertEquals(exitCode, 0, summary);
+        // the fixture holds the MIXED row: the contributor analysis explains four of
+        // the five strings over two donors and leaves a residue above libShare
+        Map<String, String> byObf = new TreeMap<>();
+        for (String line : Files.readAllLines(report, StandardCharsets.UTF_8)) {
+            String[] cells = line.split("\t", -1);
+            if (cells.length >= 3 && !cells[0].equals("obf")) {
+                byObf.put(cells[0], cells[1]);
+            }
+        }
+        Assert.assertEquals(byObf.get("a/PartMix"), "MIXED",
+                "the fixture holds the MIXED row: " + byObf);
+        // the MIXED row gives no request: the only request is the full a/Clean
+        Assert.assertTrue(summary.contains("rename: requested 1, applied 1, refused 0"),
+                "the MIXED row gives no request: " + summary);
+        List<String> lines = Files.readAllLines(applyReportOf(report), StandardCharsets.UTF_8);
+        Assert.assertEquals(lines, List.of(
+                "obf\taction\tnew\tcode",
+                "a/Clean\tRENAMED\tlib/clean/Clean\t"), lines.toString());
+        // the written jar keeps the MIXED class under its own path and original bytes
+        Map<String, byte[]> written = unpacked(out);
+        Map<String, byte[]> input = unpacked(mixedInput);
+        Assert.assertTrue(written.containsKey("a/PartMix.class"), written.keySet().toString());
+        Assert.assertEquals(written.get("a/PartMix.class"), input.get("a/PartMix.class"),
+                "the MIXED class is not renamed and keeps its original bytes");
+        // the mapping holds the applied renames only: no line for the MIXED row
+        Assert.assertEquals(Files.readAllLines(mapping, StandardCharsets.UTF_8),
+                List.of("lib.clean.Clean -> a.Clean:"),
+                "the mapping holds the applied renames only");
+        // the split follows the verdicts: the MIXED class belongs to the rest part
+        Map<String, byte[]> library = unpacked(split.resolve("library.jar"));
+        Map<String, byte[]> rest = unpacked(split.resolve("rest.jar"));
+        Assert.assertEquals(library.keySet(), Set.of("lib/clean/Clean.class"),
+                "the library part holds the LIBRARY verdict class under its new name");
+        Assert.assertEquals(rest.get("a/PartMix.class"), input.get("a/PartMix.class"),
+                "the rest part holds the MIXED class under its own name");
     }
 
     public void twinRowsJoinTheRequestsSinceTheTaskFiveTwo() throws Exception {
