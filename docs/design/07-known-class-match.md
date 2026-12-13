@@ -1431,4 +1431,138 @@ weakening anything.
   its verdict: the exact-primary recall pays a class or two for the names the pass 1
   already gave out.
 
+## The apply pipeline (stage 5, task 5.1)
+
+The flag `--rename <out.jar>` turns the report of the match into a written jar: the
+verdicts the run proved become the requests of `Renamer`, the mechanism refuses what it
+cannot make consistent, the jar is written and — only after the post-check over the jar
+read again stays green — published under the destination the flag named. The pipeline
+lives in `KnownMatchApply`, one door of the handler (`KnownMatch`): the code of the
+`match` package is read, never changed, and the work goes through the classes of the
+model and the `rename` mechanism, not through bytes.
+
+### The flag, the preflight and the gates
+
+The flags of the application (here `--rename`; `--split` and `--mapping-out` follow in
+the task 5.3) demand **exactly one input artifact** — the preflight refuses anything
+else with exit 2 before a byte is read (the reading 10 of the stage file). `--rename`
+cannot combine with `--evaluate`: the evaluate mode matches nothing and applies
+nothing. Without the flag the run keeps its whole freedom of the input list, and the
+reports are byte-identical to the match-only ones.
+
+**The gates hold before anything is applied.** With `--expect-mapping` the run
+evaluates its own report first; a failed gate — false `LIBRARY` on application truth
+over 1%, any wrong-kind name — blocks the whole pipeline: nothing is renamed, nothing
+is written, no destination is touched, the summary spells `rename: blocked by the
+failed gates (failures N)` and the exit is 1. The direction is the safe one: the
+evaluation is the only machinery that can say the run is unsafe, and an unsafe report
+must not rename a jar; without a truth (`--mapping`) there are no gates and nothing
+blocks — the names come from the proven primaries of the match alone.
+
+### The requests
+
+One request per row with a proven primary (`primaryDecision() == PRIMARY`, the task
+4.3) and a name: the new name is the first element of `names()`. There is **no filter
+by verdict** — an APP verdict with a name from the `--known-app` base renames as well
+as a LIBRARY one (the reading 5 of the stage file). The rows that give no request:
+every row without a name — contributor and merged (D24: a contributor of a merged
+class is never called by a name of its donors), a verdict-only decision, a lost
+uniqueness (`M-TAKEN`), the twins while the task 5.2 is not in — and every
+`LIKELY_LIBRARY` row (D20: no name, no rename, no split). A row whose awarded name is
+its own name — the pass 0 anchor of a class that was never obfuscated — is a request
+that changes nothing and is reported as **already named**. Everything is built in the
+sorted order of the binary names, so two runs of one input ask in one order.
+
+### The discard, with its budget
+
+`Renamer` cannot drop requests and clears its state after `apply()`, so every subset
+is checked by a **new** `Renamer` (the plan 4.7.2): the whole set first; when the
+check reports errors, the suspects are addressed by the heuristics over the locations
+of the problems — a location that is the new name of a request addresses that request
+(`E-NAME-INVALID` spells the new name in its location), a location that names a file
+addresses the request for that file (`E-NAME-TAKEN` — the holder of the taken name,
+the access errors — the referring file) — and every suspect is checked **alone**; the
+ones that fail alone cannot be renamed in this jar whatever the others do, and are
+refused with their own codes. When the suspects pass alone, every remaining request is
+checked alone; when still nothing can be blamed on one request, the set is divided
+deterministically in halves by the sorted binary names and each half is settled the
+same way. Two sets that are green alone and red together are refused as a whole with
+the codes of the last report: a cross-interaction the isolation cannot blame on one
+request is not something v1 minimizes.
+
+The budget of the discard is **8 × |requests| + 64** substantive checks (the reading 6
+of the stage file); when it runs out, the unsuccessful remainder is refused as a whole
+with the codes of the last report. No minimality is promised; what is promised is
+determinism: the sorted order of the requests, the fixed order of the heuristics, the
+fixed halving. A refused request is **no failure of the run** — the class keeps its
+name and the apply report carries the codes of `Renamer`.
+
+### The write, the staging and the post-check
+
+After a green check of the final set, the expected state of the references comes from
+the same `Renamer` that will apply — `expectedState()` **before** `apply()` (the plan
+4.7.4: the state after the application is not the state to expect). The baseline of
+the validator (`RenameOracles.baseline`) is taken over the input space before the
+application. The jar is written to a sibling staging file of the destination — named
+`.<name>.staging.jar` (the reading fixed here: the loader of the space re-reads the
+staging for the post-check and takes a file by its `.jar`/`.zip` suffix, so the bare
+`.<name>.staging` would not read back; the file is still a sibling the destination
+never sees, and the writer inside writes to its own temporary file and moves it into
+place as usual).
+
+The staging is read again (`ClassSpace.load`) and asked the oracles of a renaming,
+every found line a failure:
+
+- the round trip the writer promises: every entry of the input is present — the
+  renamed classes under their new paths, the signatures the writer removed as the only
+  gap — and every entry's unpacked content is what the space held;
+- `newViolations` between the baseline and the state of the re-read jar with the new
+  names written back — the **strict criterion** (the reading 2 of the stage file): a
+  new violation, a disappeared one, a warning the baseline did not hold — all are
+  differences, exactly as in the `classes` mode of `RenameSweep` and the corpus tests
+  of the renaming. A false difference from the dex2jar noise of the baseline is not
+  silently waived: the numbers are published and the owner is asked;
+- `redumpDifferences` — the class files written again as they were read;
+- `staleTypes` and `referencesOutside` with the map «old → new» of the applied
+  renames;
+- `postLinkDifferences` between the expected state and the snapshot of a **new**
+  `Linker` over the re-read jar with the **same** composite provider the renaming used
+  (`CompositeExternalDeclarationProvider` of `--platform`, or the platform of the
+  machine without it) — never the linker of the applied space and never
+  `expectedState()` after the application.
+
+The input is not required to be executable (after dex2jar there is no
+`StackMapTable`), so no initialization check runs. Green — the staging is moved onto
+the destination, atomically when the file system can. Red — the staging is deleted,
+the destination is not created and not replaced, the failures are counted
+(`RESULT: FAILURES=N`, exit 1). For the tests the pipeline carries a package-private
+seam of the `RenameSweep.Hook` shape: `KnownMatchApply.Hook.afterApply` is called
+after the application and before the write, so a test breaks a model and sees the
+post-check refuse the destination.
+
+### The apply report and the summary
+
+The apply report is written beside the match report: `<name>-apply.tsv` (the name
+without `.tsv`, plus `-apply.tsv`), UTF-8, sorted by `obf`. The columns: `obf`,
+`action` (`RENAMED` or `KEPT`), `new` (the new name — for an already-named row its own
+name — or empty for a refused one), `code` (the codes of `Renamer`, `;`-separated, for
+a refused row). The eight-column TSV of the match and its pins stay untouched. The
+summary carries the lines of the pipeline:
+
+    rename: requested N, applied K, refused R
+    rename: unchanged U already named          (when U > 0)
+    rename refused: E-ACCESS-BROKEN 1          (when R > 0; the census, codes sorted)
+    write: <path> (W-SIGNATURES-REMOVED n)     (the count when signatures were removed)
+    publish: <path>                            (green move)
+    publish: not published (post-check failures n) / (the write failed)
+
+`requested` counts every row of the apply report: the rename requests and the
+already-named rows together (the reading fixed here — `applied + refused + unchanged =
+requested`); a refused row is not a failure, so `RESULT: OK` with refusals stands, and
+the exit stays 0. When the post-check refuses the destination, every line it found is
+printed into the summary as `post-check: <line>` — the strict criterion never waives a
+difference silently: the numbers are published and the owner decides. Two runs of one
+command line write byte-identical apply reports and jars equal by entries and unpacked
+content (the reading 8 and the criterion 6.3).
+
 *Last updated: 2026-12-13*

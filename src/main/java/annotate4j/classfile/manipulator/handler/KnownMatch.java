@@ -11,6 +11,8 @@ import annotate4j.classfile.manipulator.match.MatchResult;
 import annotate4j.classfile.manipulator.match.MatchTruth;
 import annotate4j.classfile.manipulator.match.Matcher;
 import annotate4j.classfile.manipulator.match.PlatformNames;
+import annotate4j.classfile.manipulator.link.CompositeExternalDeclarationProvider;
+import annotate4j.classfile.manipulator.link.ExternalDeclarationProvider;
 import annotate4j.classfile.manipulator.space.ClassFileEntry;
 import annotate4j.classfile.manipulator.space.ClassNode;
 import annotate4j.classfile.manipulator.space.ClassSpace;
@@ -58,7 +60,7 @@ public final class KnownMatch {
     private static final String USAGE = "usage: KnownMatch [--known <path>]... [--known-app <path>]...\n"
             + "                 [--platform <path>] [--mapping <path>] [--expect-mapping]\n"
             + "                 [--evaluate <report.tsv>] [--vendored-prefix <prefix>]...\n"
-            + "                 [--rule <string>] [--report <path>] <input.jar>...\n"
+            + "                 [--rule <string>] [--report <path>] [--rename <out.jar>] <input.jar>...\n"
             + "  --known <path>        the base of the libraries: a jar, a directory of jars or an .aar\n"
             + "  --known-app <path>    the base of the application: the same shapes\n"
             + "  --platform <path>     the platform jar the members are resolved against\n"
@@ -69,7 +71,9 @@ public final class KnownMatch {
             + "  --rule <string>       the overrides of MatchOptions, key=value pairs joined by ;\n"
             + "                        (minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,\n"
             + "                        usePreservedNames, passes); an unknown key is an error\n"
-            + "  --report <path>       the report TSV (default match-report.tsv)\n";
+            + "  --report <path>       the report TSV (default match-report.tsv)\n"
+            + "  --rename <out.jar>    apply the verdicts: rename what the match proved and write the\n"
+            + "                        jar; needs exactly one input (the apply of the stage 5)\n";
 
     /** The parsed command line of one run. */
     private static final class Options {
@@ -82,6 +86,8 @@ public final class KnownMatch {
         Path evaluate;
         String rule = "";
         Path report = Path.of("match-report.tsv");
+        /** The apply of the stage 5: non-null when {@code --rename} was given. */
+        Path rename;
         final List<Path> inputs = new ArrayList<>();
     }
 
@@ -144,6 +150,10 @@ public final class KnownMatch {
     public int run(String[] args, PrintStream out) throws IOException {
         Options options = parse(args);
         if (options.evaluate != null) {
+            if (options.rename != null) {
+                throw new IllegalArgumentException("--rename cannot be combined with --evaluate:"
+                        + " the evaluate mode matches nothing and applies nothing");
+            }
             return runEvaluate(options, out);
         }
         return runMatch(options, out);
@@ -154,27 +164,84 @@ public final class KnownMatch {
         if (options.inputs.isEmpty()) {
             throw new IllegalArgumentException("no <input.jar> given");
         }
+        if (options.rename != null && options.inputs.size() != 1) {
+            // the preflight of the apply (the reading 10 of the stage file): the flags of
+            // the application rename one input jar, so more than one makes no sense
+            throw new IllegalArgumentException("--rename needs exactly one input jar, "
+                    + options.inputs.size() + " given");
+        }
         if (options.expectMapping && options.mapping == null) {
             throw new IllegalArgumentException("--expect-mapping needs --mapping");
         }
+        StringBuilder summary = new StringBuilder();
+        summary.append("known-class match\n");
+        // the match runs in a frame of its own: the base, the fingerprints and the
+        // relational indexes of both sides die at its return, before the apply phase —
+        // the apply holds the input space and the expected and the found link data of
+        // the whole jar at once, and the memory of the match must not stand in their way
+        Matched matched = match(options, summary);
+        int failures = matched.gateFailures();
+        if (options.rename != null) {
+            if (failures > 0) {
+                // the reading of the stage file: the hard gates of the plan hold before
+                // anything is applied — an unsafe report renames nothing
+                summary.append("rename: blocked by the failed gates (failures ").append(failures)
+                        .append(")\n");
+            } else {
+                KnownMatchApply.Requests requests = KnownMatchApply.requests(matched.result());
+                ExternalDeclarationProvider externals = options.platform == null
+                        ? null : new CompositeExternalDeclarationProvider(options.platform);
+                KnownMatchApply apply = new KnownMatchApply(matched.inputSpace(), requests.renames(),
+                        requests.unchanged(), options.rename, applyReportOf(options.report), externals);
+                KnownMatchApply.Outcome outcome = apply.run();
+                for (String line : outcome.summary()) {
+                    summary.append(line).append('\n');
+                }
+                // the failures of the post-check are published verbatim: the strict
+                // criterion never waives a difference silently - the numbers go to the
+                // summary and the owner decides
+                for (String line : outcome.failures()) {
+                    summary.append("post-check: ").append(line).append('\n');
+                }
+                failures += outcome.failures().size();
+            }
+        }
+        summary.append(MatchReport.resultLine(failures)).append('\n');
+        out.print(summary);
+        return failures == 0 ? 0 : 1;
+    }
+
+    /** What the match phase hands the rest of the run: the outcome, the space, the gates. */
+    private record Matched(MatchResult result, ClassSpace inputSpace, int gateFailures) {
+    }
+
+    /** The match phase: the base, the input, the matcher, the report and the evaluation. */
+    private Matched match(Options options, StringBuilder summary) throws IOException {
         // the preflight: the overrides are parsed before anything is read
         MatchOptions rules = MatchOptions.parse(options.rule);
         Fingerprinter fingerprinter = new Fingerprinter(options.platform == null
                 ? Set.of() : PlatformNames.of(options.platform));
-        StringBuilder summary = new StringBuilder();
-        summary.append("known-class match\n");
         // the base: the typed sources of the plan, one read per artifact
         KnownIndex.Builder builder = new KnownIndex.Builder().fingerprinter(fingerprinter);
         options.known.forEach(builder::addLibrary);
         options.knownApp.forEach(builder::addApplication);
         KnownIndex base = builder.build();
         // the input: the models first, then the fingerprints and the relational reads
-        // over the whole universe of each artifact
+        // over the whole universe of each artifact; with the apply of the stage 5 the
+        // one loaded space stays for the whole run — the matcher and the Renamer read
+        // the same objects
         Map<String, Fingerprint> input = new TreeMap<>();
         Map<String, annotate4j.classfile.manipulator.match.ClassRelations> relations =
                 new TreeMap<>();
+        ClassSpace inputSpace = null;
         for (Path path : options.inputs) {
-            Map<String, ClassFile> models = inputModels(path);
+            ClassSpace space;
+            try {
+                space = ClassSpace.load(path);
+            } catch (Exception e) {
+                throw new IOException("the input " + path + " cannot be read: " + e.getMessage(), e);
+            }
+            Map<String, ClassFile> models = models(space);
             for (Map.Entry<String, ClassFile> model : models.entrySet()) {
                 input.put(model.getKey(),
                         fingerprinter.fingerprint(model.getValue(), models.keySet()));
@@ -183,6 +250,9 @@ public final class KnownMatch {
             }
             summary.append("input ").append(path).append(": ").append(models.size())
                     .append(" classes\n");
+            if (options.rename != null) {
+                inputSpace = space;
+            }
         }
         MatchResult result = new Matcher(base, rules).match(input,
                 annotate4j.classfile.manipulator.match.MatchIndexes.of(input, relations),
@@ -213,9 +283,7 @@ public final class KnownMatch {
             failures += gateFailures(evaluation);
             summary.append(evaluation.render("expect-mapping", options.report));
         }
-        summary.append(MatchReport.resultLine(failures)).append('\n');
-        out.print(summary);
-        return failures == 0 ? 0 : 1;
+        return new Matched(result, inputSpace, failures);
     }
 
     private int runEvaluate(Options options, PrintStream out) throws IOException {
@@ -309,17 +377,11 @@ public final class KnownMatch {
     }
 
     /**
-     * The models of one input artifact, keyed by the binary name the space gives: the
+     * The models of the loaded space, keyed by the binary name the space gives: the
      * base entry of every node, the module descriptors left out. The space keeps one
      * name per class — a repeat inside an input is an error, unlike in the base.
      */
-    private static Map<String, ClassFile> inputModels(Path path) throws IOException {
-        ClassSpace space;
-        try {
-            space = ClassSpace.load(path);
-        } catch (Exception e) {
-            throw new IOException("the input " + path + " cannot be read: " + e.getMessage(), e);
-        }
+    private static Map<String, ClassFile> models(ClassSpace space) {
         Map<String, ClassFile> out = new LinkedHashMap<>();
         for (ClassNode node : space.classes()) {
             if (node.isModule()) {
@@ -334,6 +396,13 @@ public final class KnownMatch {
         return out;
     }
 
+    /** The path of the apply report: beside the match report, {@code <name>-apply.tsv}. */
+    private static Path applyReportOf(Path report) {
+        String name = report.getFileName().toString();
+        String base = name.endsWith(".tsv") ? name.substring(0, name.length() - ".tsv".length()) : name;
+        return report.resolveSibling(base + "-apply.tsv");
+    }
+
     /** The command line of the run. */
     private static Options parse(String[] args) {
         Options options = new Options();
@@ -345,6 +414,7 @@ public final class KnownMatch {
                 case "--platform" -> options.platform = pathOf(args, ++i, option);
                 case "--mapping" -> options.mapping = pathOf(args, ++i, option);
                 case "--report" -> options.report = pathOf(args, ++i, option);
+                case "--rename" -> options.rename = pathOf(args, ++i, option);
                 case "--evaluate" -> options.evaluate = pathOf(args, ++i, option);
                 case "--vendored-prefix" -> options.vendoredPrefixes.add(valueOf(args, ++i, option));
                 case "--rule" -> options.rule = valueOf(args, ++i, option);

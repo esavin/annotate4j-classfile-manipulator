@@ -50,6 +50,13 @@ java -cp <classes> annotate4j.classfile.manipulator.handler.KnownMatch \
   exit 2, nothing ran. The overrides compose over the safe defaults, and the summary
   spells the effective options in its `rules:` line.
 - `--report <path>` — the report TSV, `match-report.tsv` by default.
+- `--rename <out.jar>` — apply the verdicts of the run: rename what the match proved
+  (the primary rows with a name, the task 5.1) and write the jar. The flag demands
+  **exactly one** input jar — anything else is a wrong command line, exit 2, nothing
+  ran — and cannot combine with `--evaluate`. With `--expect-mapping` the gates of the
+  plan hold before anything is applied: a failed gate renames nothing and writes
+  nothing (exit 1). The apply writes its own report beside the match report and prints
+  its lines into the summary (the apply pipeline below).
 - the operands — the obfuscated input jars of the run.
 
 ## Exit codes
@@ -61,6 +68,54 @@ java -cp <classes> annotate4j.classfile.manipulator.handler.KnownMatch \
 
 The summary on stdout ends with `RESULT: OK` or `RESULT: FAILURES=<n>`, where n is the
 number of failed gates and failures; every failure is listed with its numbers above.
+
+## The apply pipeline (stage 5, task 5.1)
+
+With `--rename <out.jar>` the run applies its own verdicts through `Renamer`:
+
+- the requests are the rows with a proven primary and a name; the new name is the
+  first element of `names()`. The rows without a name — contributor, merged,
+  verdict-only, `M-TAKEN`, `LIKELY_LIBRARY` — give no request; a class that already
+  carries its awarded name (a pass 0 anchor of an unrenamed jar) is reported as
+  already named. What the rename mechanism refuses (for example a renaming that
+  breaks a package-private use from a class the run does not rename) is left as it is
+  and reported with the codes of `Renamer` — a refused request is **not** a failure of
+  the run;
+- the jar is written into a sibling staging file `.<name>.staging.jar` of the
+  destination and read again; the destination is replaced only when the post-check is
+  green — the oracles of `RenameOracles` over the re-read jar with the same platform
+  provider the renaming used, the entries and the unpacked content compared with the
+  input. On a red post-check the staging is deleted, the destination stays as it was,
+  and the exit is 1;
+- the signatures (`META-INF/*.SF`, `*.RSA`, `*.DSA`, `*.EC`) are removed when class
+  files changed, with the count in the summary (`W-SIGNATURES-REMOVED n`).
+
+The apply report stands beside the match report: `<name>-apply.tsv` (UTF-8, sorted by
+`obf`), the header `obf	action	new	code`, one row per request:
+
+```
+obf            action    new                 code
+a/Greeter      RENAMED   lib/greeter/Greeter
+a/Hidden       KEPT                          E-ACCESS-BROKEN
+lib/extra/Kept KEPT      lib/extra/Kept
+```
+
+The `code` cell carries the codes of `Renamer` (`;`-separated) for a refused request
+and stays empty for a renamed one and for an already-named row. The summary lines of
+the pipeline (between `report:` and `RESULT:`):
+
+```
+rename: requested N, applied K, refused R
+rename: unchanged U already named
+rename refused: E-ACCESS-BROKEN 1
+write: <path> (W-SIGNATURES-REMOVED n)
+publish: <path>
+```
+
+`requested` counts every row of the apply report; `publish:` names the published jar,
+or reads `publish: not published (post-check failures n)` when the post-check refused
+the destination — then every found line is printed verbatim as `post-check: <line>`
+before the `RESULT:` line. The match TSV and its pins do not change.
 
 ## The report (stage 3)
 
