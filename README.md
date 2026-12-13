@@ -226,6 +226,197 @@ it collects the seven corpus jars with `dependency:copy-dependencies`, runs
 profile over the renamed outputs. See
 [Rename Sweep](docs/functions/05-rename-sweep.md).
 
+## Recognizing the classes of an obfuscated jar
+
+`annotate4j.classfile.manipulator.handler.KnownMatch` matches the classes of an
+obfuscated jar against a base of known libraries and application classes, and — with
+the apply flags of the stage 5 — restores what the match proved: `--rename <out.jar>`
+writes the jar with the proved names applied, `--mapping-out <file>` writes the mapping
+of the applied class renames in the R8/ProGuard direction `restored -> obfuscated:`,
+and `--split <directory>` writes the two parts `library.jar` and `rest.jar`, split by
+the executable verdicts of the run (the LIBRARY classes in the library part, everything
+else — the resources included — in the rest part). The run prints a summary that ends
+with `RESULT: OK` and writes an eight-column report TSV, one row per class of the
+input; the example builds a small library and a stand-in "obfuscated" input (the same
+class compiled under another package), runs the full pipeline in a temporary directory
+and checks what the run proved:
+
+```java
+import annotate4j.classfile.ClassFileFixtures;
+import annotate4j.classfile.JarFixtures;
+import annotate4j.classfile.manipulator.handler.KnownMatch;
+import annotate4j.classfile.manipulator.match.MappingFile;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.ZipFile;
+
+public class KnownMatchExample {
+
+    public static void main(String[] args) throws Exception {
+        Path work = Files.createTempDirectory("known-match-example");
+        // the small library the run knows: the class the match can prove, the fillers
+        // that keep the shared tokens rare, one more donor beside them
+        Map<String, String> lib = new LinkedHashMap<>();
+        lib.put("lib/greeter/Greeter.java", source(GREETER));
+        for (int i = 1; i <= 24; i++) {
+            lib.put("lib/fill/F" + i + ".java", source(FILLER.formatted(i, i)));
+        }
+        lib.put("lib/rc/RcOne.java", source(RC_ONE));
+        Path base = JarFixtures.jar()
+                .addAll(JarFixtures.classFiles(ClassFileFixtures.compileDirectory(lib, "--release", "8")))
+                .write(work.resolve("lib-base.jar"));
+
+        // the input: the same classes compiled under another package — the stand-in for
+        // an obfuscated build — jarred with one resource that is no class file
+        Map<String, String> input = new LinkedHashMap<>();
+        input.put("a/Greeter.java", source(GREETER, "lib.greeter", "a"));
+        input.put("a/Base.java", source(BASE));
+        input.put("a/RcLike.java", source(RC_LIKE));
+        input.put("a/Stranger.java", source(STRANGER));
+        Path inputJar = JarFixtures.jar()
+                .addAll(JarFixtures.classFiles(ClassFileFixtures.compileDirectory(input, "--release", "8")))
+                .add(JarFixtures.file("META-INF/README.txt", "not a class file".getBytes(StandardCharsets.UTF_8)))
+                .write(work.resolve("input.jar"));
+
+        // the run: match, apply the proved name, write the mapping, split the jar
+        Path report = work.resolve("match-report.tsv");
+        Path restored = work.resolve("restored.jar");
+        Path split = Files.createDirectories(work.resolve("split"));
+        ByteArrayOutputStream sink = new ByteArrayOutputStream();
+        int exit = new KnownMatch().run(new String[]{
+                "--known", base.toString(), "--report", report.toString(),
+                "--rename", restored.toString(),
+                "--mapping-out", work.resolve("mapping.txt").toString(),
+                "--split", split.toString(), inputJar.toString()},
+                new java.io.PrintStream(sink, true, StandardCharsets.UTF_8));
+        String summary = sink.toString(StandardCharsets.UTF_8);
+        if (exit != 0 || !summary.contains("RESULT: OK")) {
+            throw new AssertionError("the run must be green: " + summary);
+        }
+        // the report proves the name of the input class: one full row with the restored name
+        boolean proved = Files.readAllLines(report, StandardCharsets.UTF_8).stream()
+                .anyMatch(line -> line.startsWith("a/Greeter\tLIBRARY\tfull\tlib/greeter/Greeter\t"));
+        if (!proved) {
+            throw new AssertionError("the match must prove a.Greeter is lib.greeter.Greeter: " + summary);
+        }
+        // the written jar holds the class under the restored name and under no other
+        try (ZipFile jar = new ZipFile(restored.toFile())) {
+            if (jar.getEntry("lib/greeter/Greeter.class") == null
+                    || jar.getEntry("a/Greeter.class") != null) {
+                throw new AssertionError("the restored jar must hold the class under its proved name");
+            }
+        }
+        // the mapping file, read back by the independent consumer, links the pair: the
+        // parse keys every class by the obfuscated side of its line — the direction of
+        // the format — so the restored name is found among the originals of a.Greeter
+        MappingFile mapping = MappingFile.parse(work.resolve("mapping.txt"));
+        if (!mapping.originals("a/Greeter").contains("lib/greeter/Greeter")) {
+            throw new AssertionError("the mapping must link a.Greeter to lib.greeter.Greeter");
+        }
+        // the split: the LIBRARY verdict class in library.jar, the resources in rest.jar
+        try (ZipFile library = new ZipFile(split.resolve("library.jar").toFile());
+             ZipFile rest = new ZipFile(split.resolve("rest.jar").toFile())) {
+            if (library.getEntry("lib/greeter/Greeter.class") == null) {
+                throw new AssertionError("the library part must hold the LIBRARY verdict class");
+            }
+            if (rest.getEntry("META-INF/README.txt") == null) {
+                throw new AssertionError("the rest part must hold the resources");
+            }
+        }
+        System.out.println("KnownMatchExample: a.Greeter restored to lib.greeter.Greeter;"
+                + " the jar, the mapping and the split are in " + work);
+    }
+
+    /**
+     * Spells a fixture source: the word {@code @class@} stands for the keyword of the
+     * declarations, so the fenced block holds exactly one {@code public class} — this
+     * example itself, the one the documentation test compiles.
+     */
+    private static String source(String template, String... replacements) {
+        String out = template.replace("@class@", "class");
+        for (int i = 0; i + 1 < replacements.length; i += 2) {
+            out = out.replace(replacements[i], replacements[i + 1]);
+        }
+        return out;
+    }
+
+    private static final String GREETER = """
+            package lib.greeter;
+
+            public @class@ Greeter {
+                public String hello() {
+                    return "greeter-hello";
+                }
+
+                public String bye() {
+                    return "greeter-bye";
+                }
+            }
+            """;
+
+    private static final String FILLER = """
+            package lib.fill;
+
+            public @class@ F%d {
+                public String t() {
+                    return "fill-%d";
+                }
+            }
+            """;
+
+    private static final String RC_ONE = """
+            package lib.rc;
+
+            public @class@ RcOne {
+                public String t() {
+                    return "rc-one";
+                }
+            }
+            """;
+
+    private static final String BASE = """
+            package a;
+
+            public @class@ Base {
+            }
+            """;
+
+    private static final String RC_LIKE = """
+            package a;
+
+            public @class@ RcLike {
+                public String one() {
+                    return "rc-one";
+                }
+
+                public String two() {
+                    return "rc-two";
+                }
+            }
+            """;
+
+    private static final String STRANGER = """
+            package a;
+
+            public @class@ Stranger {
+                public int mark() {
+                    return "str-one".length();
+                }
+            }
+            """;
+}
+```
+
+The example is compiled and executed by the `DocumentationTest` of the repository, so
+it stays a runnable contract of the apply flags. The thresholds behind the verdict —
+which rows carry a name, what `full` means, what the wave adds — are documented in
+[Known-Class Match](docs/functions/07-known-class-match.md).
+
 ## Building and testing
 
 After the four-step install order above, `mvn -B verify` runs the 294 tests of the
