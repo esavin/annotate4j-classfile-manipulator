@@ -70,12 +70,12 @@ section 4.6:
 | column | what |
 |---|---|
 | `obf` | the binary name of the class of the input |
-| `verdict` | `LIBRARY`, `APP` or `UNKNOWN` |
-| `kind` | `full` when the verdict carries awarded names, `verdict` otherwise — the evaluator counts the primary names over the `full` rows only |
+| `verdict` | `LIBRARY`, `APP`, `MIXED` or `UNKNOWN` |
+| `kind` | the kind of the outcome (the stage 4, task 4.3): `full` when the verdict carries awarded names, `verdict` for a verdict without a name the passes wrote, `contributor` when the analysis explained the class with one source, `merged` with two and more sources, `none` when nothing explained the class — the evaluator counts the primary names over the `full` rows only |
 | `names` | the awarded names, the primary first; when no name is awarded — the alternatives of the band, so the list stays in the report for the twins and for the lost uniqueness too; pipeline-separated |
 | `category` | the truth category of the plan (1 kept, 2 renamed, 3 merged, 4 synthesized) |
 | `truth_verdict` | the provenance kind of the truth: `LIBRARY`, `APP` or `VENDORED` |
-| `stats` | the numbers in the shape `R/P/rare/alts` with a decimal comma; an anchor carries none; the rules that stop before a winner spell the code alone, the rules after a winner keep both, the code and the numbers (`M-RECALL 0,50/1,00/1/0`) |
+| `stats` | the numbers in the shape `R/P/rare/alts` with a decimal comma; an anchor carries none; the rules that stop before a winner spell the code alone, the rules after a winner keep both, the code and the numbers (`M-RECALL 0,50/1,00/1/0`); a contributor row spells `cov=<share> src <name>=<share>...` |
 | `truth` | the contributors the truth names, sorted, in brackets |
 
 The three truth columns (`category`, `truth_verdict`, `truth`) fill only when the run
@@ -409,6 +409,16 @@ count the `full` rows only, a MIXED verdict is neither recall nor a false LIBRAR
 a contributor LIBRARY counts into the recall like a pass LIBRARY — the recall of the
 run now comes from the two mechanisms together. The summary counts MIXED in the
 verdicts line and `M-PARTIAL` in the problems line.
+
+The `kind` column of a contributor row carries the source count (the stage 4, task
+4.3): `contributor` for one source, `merged` for two and more — the five kinds of the
+plan section 4.6 (`full`, `verdict`, `contributor`, `merged`, `none`) map one to one
+onto the primary decision the plan names beside them (`PRIMARY`, `UNKNOWN`,
+`CONTRIBUTOR_ONLY`, `CONTRIBUTOR_ONLY`, `UNKNOWN`), and the primary names of the
+evaluation stay over the `full` rows: a `CONTRIBUTOR_ONLY` class carries no name, so it
+cannot enter the exact-primary count and cannot misname. The truth category 3 of the
+plan (a merged class) is never named after one of its donors: the contributor row holds
+no name to take.
 
 ## The acceptance runs (stage 3; re-pinned by the stage 4)
 

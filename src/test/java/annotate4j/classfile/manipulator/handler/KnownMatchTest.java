@@ -208,7 +208,7 @@ public class KnownMatchTest {
         Assert.assertEquals(lines.get(0), "obf\tverdict\tkind\tnames\tcategory\ttruth_verdict\tstats\ttruth");
         Assert.assertEquals(lines.size() - 1, 3, "every class of the input is one row");
         for (String line : lines.subList(1, lines.size())) {
-            Assert.assertTrue(line.contains("\tUNKNOWN\tverdict\t"), line);
+            Assert.assertTrue(line.contains("\tUNKNOWN\tnone\t"), line);
             Assert.assertTrue(line.contains("M-WEAK-EVIDENCE"),
                     "an empty base explains nothing: the weak-evidence rule names it: " + line);
         }
@@ -241,7 +241,7 @@ public class KnownMatchTest {
                 new PrintStream(out, true, StandardCharsets.UTF_8));
         Assert.assertEquals(exitCode, 0);
         List<String> lines = Files.readAllLines(report, StandardCharsets.UTF_8);
-        Assert.assertTrue(lines.contains("a/Stranger\tUNKNOWN\tverdict\t\t\t\tM-NO-CANDIDATE\t"),
+        Assert.assertTrue(lines.contains("a/Stranger\tUNKNOWN\tnone\t\t\t\tM-NO-CANDIDATE\t"),
                 "no posting names a candidate: the rule names the unknown: " + lines);
         Assert.assertTrue(out.toString(StandardCharsets.UTF_8).contains("problems: M-NO-CANDIDATE 1"),
                 "the summary counts the reasons: " + out);
@@ -265,7 +265,7 @@ public class KnownMatchTest {
                 "--report", plain.toString(), matchInput.toString()},
                 new PrintStream(OutputStreamNull.INSTANCE));
         Assert.assertTrue(Files.readAllLines(plain, StandardCharsets.UTF_8)
-                        .contains("a/RcLike\tUNKNOWN\tverdict\t\t\t\tM-RECALL 0,50/1,00/1/0\t"),
+                        .contains("a/RcLike\tUNKNOWN\tnone\t\t\t\tM-RECALL 0,50/1,00/1/0\t"),
                 "the safe default holds the half-explained class back: "
                         + Files.readAllLines(plain, StandardCharsets.UTF_8));
         Path tuned = Files.createTempDirectory("known-match").resolve("tuned.tsv");

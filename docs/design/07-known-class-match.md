@@ -1123,4 +1123,60 @@ every count inside its pinned slack).
 The bench test pins the contributor counts beside the gates (LIBRARY 5, APP 14, MIXED
 54, ±2) together with the recall 641, the false 1, the full 619 and the exact 606.
 
+## The primary decision and the kinds of the outcome (task 4.3)
+
+The plan section 4.6 lists two separate fields of the `ClassMatch` record — the *kind*
+of the outcome (primary-full / без имени / contributor-only / слитый / нет) and the
+*primary decision* (`PRIMARY` / `CONTRIBUTOR_ONLY` / `UNKNOWN`). The implementation
+carries both, and fixes the reading of how they reach the report:
+
+**The kinds live in the `kind` column of the TSV, which keeps its eight columns.** The
+reading 6 of the stage file fixed the column as the carrier («новые виды решения
+расширяют колонку так, чтобы `MatchEvaluation` считал primary-метрики только по
+`full`-строкам»), and the primary decision is a total function of the kind, so a ninth
+column would spell the same fact twice and move every byte-level pin for nothing. The
+five values and their meaning:
+
+| `kind` | outcome | `primaryDecision` |
+|---|---|---|
+| `full` | the pass decided the class and the name rule awarded the name — the pass 0 anchors included | `PRIMARY` |
+| `verdict` | a verdict without a name a pass wrote: a twin of the decision D7, a lost uniqueness (`M-TAKEN`), a band that shares no package (`M-NAME-AMBIGUOUS`) | `UNKNOWN` |
+| `contributor` | the contributor analysis (task 4.2) explained the class with **one** source | `CONTRIBUTOR_ONLY` |
+| `merged` | the contributor analysis explained the class with **two and more** sources | `CONTRIBUTOR_ONLY` |
+| `none` | nothing explained the class: the passes and the analysis both left it without a verdict | `UNKNOWN` |
+
+The mapping is a bijection by construction — `ClassMatch.primaryDecision()` derives the
+claim from the shape of the outcome itself (an awarded name → `PRIMARY`; sources →
+`CONTRIBUTOR_ONLY`; otherwise `UNKNOWN`), so the accessor and the column cannot
+disagree, and `MatchReportTest` pins the whole table cell by cell.
+
+**The rule of the truth category 3 holds by construction.** A merged class (several
+class-lines in the mapping, the category 3 of the plan) must not be called by the name
+of one of its donors (D24): the donor explains a fragment of the code, it does not prove
+the name of the class. The implementation never faces the temptation: the contributor
+outcome carries no name at all — `ContributorRules` returns an empty names list, the
+report leaves the names cell empty, and the sources with their shares stand in the stats
+cell — so a `CONTRIBUTOR_ONLY` class has no name a rename query could take. The
+`PRIMARY` decisions are exactly the outcomes whose name the name rule of a pass proved
+(one package, ≤ `maxAlt`, no twins, uniqueness won): the reading 2 of the stage file
+(«доказанный primary» = имя, выданное правилом имени прохода) — while the primary
+classifier of the plan is an open research (6.x), there is no other proven primary.
+
+**ПОКА исполнимым остаётся только вердикт.** `primaryDecision` is report-only in this
+stage: `CONTRIBUTOR_ONLY` gives no rename query, anchors nothing, and the evaluation
+reads no metric from it — the kinds `contributor`/`merged` are not `full`, so the
+evaluator's primary metrics (full rows, exact primary, wrong-kind names) skip them by
+the same reading as before, and the pins of the dataset run do not move (`606 of 619
+full rows, 97.8% exact` — `MatchEvaluationTest` pins the reading on a hand-count report:
+a contributor LIBRARY counts into the recall like any LIBRARY, and a contributor row
+cannot misname, because it carries no name). The classifier of 6.x may later promote
+`CONTRIBUTOR_ONLY` rows into named ones; the column of this stage stays the honest
+record of what is proven now.
+
+The measured kinds of the dataset run (the safe default of the stage 4, 2026-12-13):
+`full` stands at the pinned 619 rows and the contributor kinds at the pinned 73 verdicts
+of the task 4.2 — the kind column renames the rows the run already wrote, no verdict
+moved; the census of the blockers reads the same rows by their stats cells as before,
+nothing changed.
+
 *Last updated: 2026-12-13*

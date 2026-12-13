@@ -187,7 +187,7 @@ public class ContributorRulesTest {
                         new java.util.TreeMap<>(Map.of("a/PartMix", match)), new java.util.TreeMap<>(),
                         MatchOptions.DEFAULTS), null)
                         .row(match),
-                "a/PartMix\tMIXED\tverdict\t\t\t\tM-PARTIAL cov=0,80 src lib/donor/Alpha=0,40"
+                "a/PartMix\tMIXED\tmerged\t\t\t\tM-PARTIAL cov=0,80 src lib/donor/Alpha=0,40"
                         + " lib/donor/Beta=0,40\t",
                 "the code and the numbers share the cell by the convention of the rules");
     }
@@ -276,6 +276,41 @@ public class ContributorRulesTest {
                 "the contributor analysis never touches a decided class");
         Assert.assertEquals(match.stats(), "1,00/1,00/2/1",
                 "the pass shape of the stats cell, not the contributor one");
+    }
+
+    // ------------------------------------------------ the kinds and the primary (4.3)
+
+    public void thePassNamedClassIsPrimaryAndTheContributorsAreNot() {
+        MatchResult result = run(allNames(), base, MatchOptions.DEFAULTS);
+        Assert.assertEquals(result.classes().get("a/Clean").primaryDecision(),
+                MatchResult.PrimaryDecision.PRIMARY,
+                "the pass awarded the name: the proven primary");
+        for (String obf : List.of("a/Merged", "a/AppMerge", "a/PartMix", "a/WideMerge")) {
+            Assert.assertEquals(result.classes().get(obf).primaryDecision(),
+                    MatchResult.PrimaryDecision.CONTRIBUTOR_ONLY,
+                    "the contributors explain " + obf + ", the name is not given out");
+        }
+        Assert.assertEquals(result.classes().get("a/RivalLike").primaryDecision(),
+                MatchResult.PrimaryDecision.UNKNOWN,
+                "the passes and the analysis both left the class without an explanation");
+    }
+
+    public void theKindColumnCarriesTheSourceCountOfTheContributorOutcome() {
+        MatchResult result = run(allNames(), base, MatchOptions.DEFAULTS);
+        MatchReport report = new MatchReport(result, null);
+        Assert.assertEquals(report.row(result.classes().get("a/Merged")).split("\t")[2],
+                "merged", "two donors: the merged kind");
+        Assert.assertEquals(report.row(result.classes().get("a/WideMerge")).split("\t")[2],
+                "contributor", "one source: the contributor kind");
+        Assert.assertEquals(report.row(result.classes().get("a/RivalLike")).split("\t")[2],
+                "none", "the analysis explained nothing: the none kind");
+        Assert.assertEquals(report.row(result.classes().get("a/Clean")).split("\t")[2],
+                "full", "the pass decision with the name: the primary-full kind");
+        // the whole rows, kind included — the sources stay in the stats cell
+        Assert.assertEquals(report.row(result.classes().get("a/WideMerge")),
+                "a/WideMerge\tMIXED\tcontributor\t\t\t\tM-PARTIAL cov=0,40"
+                        + " src lib/donor/Alpha=0,40\t",
+                "the single-source contributor row with its sources");
     }
 
     public void passesOneAgreesWithTheDefaultRunOnLocalEvidence() {

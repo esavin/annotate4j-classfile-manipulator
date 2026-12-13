@@ -60,6 +60,23 @@ public final class MatchResult {
         UNKNOWN
     }
 
+    /**
+     * The primary decision of the plan section 4.6 (the stage 4, task 4.3): what the run
+     * claims about the <em>primary source</em> of the class — the original that gave the
+     * class its main declaration. While the primary classifier of the plan (the research
+     * 6.x) is not proven, the proven primary is the name the name rule of a pass awarded
+     * (the reading 2 of the stage file), and the executable result stays the verdict
+     * alone.
+     */
+    public enum PrimaryDecision {
+        /** A full verdict with an awarded name: the pass named the primary. */
+        PRIMARY,
+        /** The contributors explain the class; no name is given out (the task 4.2). */
+        CONTRIBUTOR_ONLY,
+        /** Nothing is claimed about the primary source. */
+        UNKNOWN
+    }
+
     /** One source of a merged class: the binary name of the base and its share of the evidence. */
     public record Source(String name, double share) {
     }
@@ -167,6 +184,27 @@ public final class MatchResult {
         /** The weight of the evidence of the class, in the units of the base weights. */
         public double evidenceWeight() {
             return evidenceWeight;
+        }
+
+        /**
+         * The primary decision of the plan section 4.6 (the stage 4, task 4.3): what the
+         * run claims about the primary source of the class. The decision is the shape of
+         * the outcome itself, so it cannot disagree with it: an awarded name — the name
+         * rule of a pass proved the primary, the pass 0 anchors included (the reading 2
+         * of the stage file) — decides {@code PRIMARY}; the sources of the contributor
+         * analysis decide {@code CONTRIBUTOR_ONLY} — the class is explained, the name is
+         * not given out (the truth category 3: a contributor of a merged class is never
+         * called the name of the class, D24); every other outcome — a verdict-only
+         * decision, a twin, a lost uniqueness, an unexplained class — claims nothing and
+         * decides {@code UNKNOWN}. While the primary classifier of the plan (the research
+         * 6.x) is not proven, this decision is report-only: the executable result stays
+         * the verdict, {@code CONTRIBUTOR_ONLY} gives no rename query.
+         */
+        public PrimaryDecision primaryDecision() {
+            if (!names.isEmpty()) {
+                return PrimaryDecision.PRIMARY;
+            }
+            return contributor() ? PrimaryDecision.CONTRIBUTOR_ONLY : PrimaryDecision.UNKNOWN;
         }
 
         /**

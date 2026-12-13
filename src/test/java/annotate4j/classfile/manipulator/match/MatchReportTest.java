@@ -58,7 +58,7 @@ public class MatchReportTest {
                     List.of(), List.of(), code, 0, false, 0.0, 0.0, 0, 6.5);
             MatchReport report = new MatchReport(result(Map.of("a/o", match), Map.of()), null);
             Assert.assertEquals(report.row(match),
-                    "a/o\tUNKNOWN\tverdict\t\t\t\t" + code + "\t",
+                    "a/o\tUNKNOWN\tnone\t\t\t\t" + code + "\t",
                     code + " scored no winner, so the cell holds the code alone");
         }
     }
@@ -93,12 +93,12 @@ public class MatchReportTest {
         MatchReport report = new MatchReport(result(Map.of("a/merged", merged,
                 "a/partial", partial), Map.of()), null);
         Assert.assertEquals(report.row(merged),
-                "a/merged\tLIBRARY\tverdict\t\t\t\tcov=1,00 src lib/donor/Alpha=0,50"
+                "a/merged\tLIBRARY\tmerged\t\t\t\tcov=1,00 src lib/donor/Alpha=0,50"
                         + " lib/donor/Beta=0,50\t",
                 "the names cell stays empty — a contributor is not a name — and the sources"
-                        + " with their shares stand in the stats cell");
+                        + " with their shares stand in the stats cell, two donors: the merged kind");
         Assert.assertEquals(report.row(partial),
-                "a/partial\tMIXED\tverdict\t\t\t\tM-PARTIAL cov=0,70 src lib/donor/Alpha=0,40"
+                "a/partial\tMIXED\tmerged\t\t\t\tM-PARTIAL cov=0,70 src lib/donor/Alpha=0,40"
                         + " lib/donor/Beta=0,30\t",
                 "the code and the numbers share the cell by the convention of the rules");
     }
@@ -142,7 +142,7 @@ public class MatchReportTest {
                 "a/x\tAPP\tfull\tapp/one/One\t2\tAPP\t1,00/1,00/2/1\t[app/one/One]",
                 "the category of the mapping, the verdict of the truth, the contributors");
         Assert.assertEquals(report.row(miss),
-                "a/out\tUNKNOWN\tverdict\t\t\t\tM-NO-CANDIDATE\t",
+                "a/out\tUNKNOWN\tnone\t\t\t\tM-NO-CANDIDATE\t",
                 "the truth says nothing credible about the class: its cells stay empty");
     }
 
@@ -240,7 +240,7 @@ public class MatchReportTest {
                 MatchProblem.NO_CANDIDATE, 0, false, 0, 0, 0, 6.5));
         String tsv = new MatchReport(result(classes, Map.of()), null).tsv();
         Assert.assertEquals(tsv, MatchReport.HEADER + "\n"
-                        + "a/first\tUNKNOWN\tverdict\t\t\t\tM-NO-CANDIDATE\t\n"
+                        + "a/first\tUNKNOWN\tnone\t\t\t\tM-NO-CANDIDATE\t\n"
                         + "b/second\tLIBRARY\tfull\tlib/B\t\t\t1,00/1,00/2/1\t\n",
                 "the header, one row per class in the sorted order of the names, one newline at the end");
     }
@@ -257,6 +257,76 @@ public class MatchReportTest {
         Assert.assertEquals(new MatchReport(grown, null).anchorsLine(),
                 "anchors: 2 (pass 0: 1, pass 1: 1, pass 2: 2, pass 3: 2)",
                 "the growth of the anchor map by the passes");
+    }
+
+    // ------------------------------------------------- the kinds and the primary (4.3)
+
+    public void anAnchorAndANamedDecisionArePrimaryWithTheFullKind() {
+        // the pass 0 anchor: its preserved name is the proven primary (the reading 2 of
+        // the stage file), the same as the name a pass awarded
+        MatchResult.ClassMatch anchor = match("kept/Name", MatchResult.Verdict.LIBRARY,
+                List.of("kept/Name"), List.of(), "", 0, true, 0.0, 0.0, 0, 0.0);
+        MatchResult.ClassMatch named = match("a/x", MatchResult.Verdict.LIBRARY,
+                List.of("lib/X"), List.of("lib/X"), "", 0, false, 1.0, 0.5, 2, 7.0);
+        MatchReport report = new MatchReport(result(Map.of("kept/Name", anchor, "a/x", named),
+                Map.of("kept/Name", "kept/Name")), null);
+        for (MatchResult.ClassMatch one : List.of(anchor, named)) {
+            Assert.assertEquals(one.primaryDecision(), MatchResult.PrimaryDecision.PRIMARY,
+                    "the awarded name is the proven primary: " + one);
+            Assert.assertEquals(report.row(one).split("\t")[2], "full",
+                    "the primary-full kind: " + report.row(one));
+        }
+    }
+
+    public void aVerdictWithoutANameClaimsNothingAboutThePrimary() {
+        // the uniqueness lost the name; the verdict and the numbers stay — but the
+        // primary is not proven, and the kind stays the verdict-only one
+        MatchResult.ClassMatch taken = match("a/t", MatchResult.Verdict.LIBRARY,
+                List.of(), List.of("lib/w"), MatchProblem.TAKEN, 0, false, 1.0, 1.0, 2, 6.5);
+        Assert.assertEquals(taken.primaryDecision(), MatchResult.PrimaryDecision.UNKNOWN,
+                "a verdict-only outcome claims no primary");
+        Assert.assertEquals(new MatchReport(result(Map.of("a/t", taken), Map.of()), null)
+                        .row(taken).split("\t")[2], "verdict",
+                "the pass wrote the row, the kind stays the verdict-only one");
+    }
+
+    public void aContributorWithOneSourceIsContributorOnlyWithTheContributorKind() {
+        MatchResult.ClassMatch single = match("a/wide", MatchResult.Verdict.MIXED,
+                List.of(), List.of(), MatchProblem.PARTIAL, 0, false, 0.6, 0.0, 3, 9.0,
+                List.of(new MatchResult.Source("lib/donor/Alpha", 0.6)), 0.6);
+        MatchReport report = new MatchReport(result(Map.of("a/wide", single), Map.of()), null);
+        Assert.assertEquals(single.primaryDecision(),
+                MatchResult.PrimaryDecision.CONTRIBUTOR_ONLY,
+                "the contributors explain the class, the name is not given out");
+        Assert.assertEquals(report.row(single),
+                "a/wide\tMIXED\tcontributor\t\t\t\tM-PARTIAL cov=0,60 src lib/donor/Alpha=0,60\t",
+                "the single-source contributor kind, the names cell empty, the sources in"
+                        + " the stats cell");
+    }
+
+    public void aContributorWithTwoSourcesIsContributorOnlyWithTheMergedKind() {
+        MatchResult.ClassMatch merged = match("a/merged", MatchResult.Verdict.LIBRARY,
+                List.of(), List.of(), "", 0, false, 1.0, 0.0, 4, 9.0,
+                List.of(new MatchResult.Source("lib/donor/Alpha", 0.5),
+                        new MatchResult.Source("lib/donor/Beta", 0.5)), 1.0);
+        MatchReport report = new MatchReport(result(Map.of("a/merged", merged), Map.of()), null);
+        Assert.assertEquals(merged.primaryDecision(),
+                MatchResult.PrimaryDecision.CONTRIBUTOR_ONLY,
+                "a merged class holds no single primary: the donors are contributors (D24)");
+        Assert.assertEquals(report.row(merged),
+                "a/merged\tLIBRARY\tmerged\t\t\t\tcov=1,00 src lib/donor/Alpha=0,50"
+                        + " lib/donor/Beta=0,50\t",
+                "the merged kind of two and more sources");
+    }
+
+    public void anUnexplainedClassCarriesTheNoneKindAndTheUnknownPrimary() {
+        MatchResult.ClassMatch none = match("a/o", MatchResult.Verdict.UNKNOWN,
+                List.of(), List.of(), MatchProblem.NO_CANDIDATE, 0, false, 0, 0, 0, 6.5);
+        MatchReport report = new MatchReport(result(Map.of("a/o", none), Map.of()), null);
+        Assert.assertEquals(none.primaryDecision(), MatchResult.PrimaryDecision.UNKNOWN);
+        Assert.assertEquals(report.row(none),
+                "a/o\tUNKNOWN\tnone\t\t\t\tM-NO-CANDIDATE\t",
+                "no explanation at all: the none kind");
     }
 
     // ---------------------------------------------------------------- helpers

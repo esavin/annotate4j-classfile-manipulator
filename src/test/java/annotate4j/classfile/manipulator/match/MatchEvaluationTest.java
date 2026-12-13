@@ -36,13 +36,13 @@ public class MatchEvaluationTest {
     /** The report: exact, wrong-kind, synthesized, two wave2 verdicts, one unmapped. */
     private static final String REPORT = String.join("\n",
             header(),
-            "lib/kept/Maybe\tUNKNOWN\tverdict\t\t1\tUNKNOWN\t\t[]",
+            "lib/kept/Maybe\tUNKNOWN\tnone\t\t1\tUNKNOWN\t\t[]",
             "a/a\tLIBRARY\tfull\tlib/renamed/One\t2\tLIBRARY\t0,90/0,80/5/1\t[]",
             "a/b\tLIBRARY\tfull\tapp/wrong/Name\t2\tAPP\t0,80/0,70/4/1\t[]",
             "a/c\tLIBRARY\tfull\tapp/vendored/Vendor\t4\tLIBRARY\t0,75/0,60/3/1\t[]",
             "a/d\tLIBRARY\tverdict\t\t5\tLIBRARY\t0,72/0,65/2/1\t[]",
             "a/e\tLIBRARY\tverdict\t\t5\tAPP\t0,77/0,55/2/1\t[]",
-            "never/mapped\tUNKNOWN\tverdict\t\t\t\t\t[]",
+            "never/mapped\tUNKNOWN\tnone\t\t\t\t\t[]",
             "");
 
     /** The baseline: one wave earlier — only a/a was known. */
@@ -112,8 +112,8 @@ public class MatchEvaluationTest {
         // application truth, and it carries no name, so the primary metrics skip it
         String report = String.join("\n",
                 header(),
-                "a/a\tMIXED\tverdict\t\t2\tLIBRARY\tM-PARTIAL cov=0,70 src lib/renamed/One=0,70\t[]",
-                "a/b\tMIXED\tverdict\t\t2\tAPP\tM-PARTIAL cov=0,75 src app/renamed/Entry=0,75\t[]",
+                "a/a\tMIXED\tcontributor\t\t2\tLIBRARY\tM-PARTIAL cov=0,70 src lib/renamed/One=0,70\t[]",
+                "a/b\tMIXED\tcontributor\t\t2\tAPP\tM-PARTIAL cov=0,75 src app/renamed/Entry=0,75\t[]",
                 "");
         MatchEvaluation evaluation = MatchEvaluation.evaluate(text(report), truth(), null);
         Assert.assertEquals(evaluation.libraryRecallCurrent(), 0,
@@ -125,6 +125,30 @@ public class MatchEvaluationTest {
                 "no name: the primary metrics stay out");
         Assert.assertEquals(evaluation.confusion().get("LIBRARY").get("MIXED"), 1L);
         Assert.assertEquals(evaluation.confusion().get("APP").get("MIXED"), 1L);
+    }
+
+    public void thePrimaryMetricsCountOnlyTheFullRows() throws Exception {
+        // the contributor and the merged kinds of the task 4.3 never enter the primary
+        // metrics of the evaluator: the names cell of such a row stays empty, the sources
+        // live in the stats cell, and the exact-primary pins of the dataset run (606 of
+        // 619 full rows) must not move when the kinds extend
+        String report = String.join("\n",
+                header(),
+                "a/a\tLIBRARY\tfull\tlib/renamed/One\t2\tLIBRARY\t0,90/0,80/5/1\t[]",
+                "a/d\tLIBRARY\tcontributor\t\t5\tLIBRARY\tcov=1,00 src lib/wave/Two=1,00\t[]",
+                "a/e\tMIXED\tmerged\t\t5\tAPP\tM-PARTIAL cov=0,80 src app/wave/Three=0,40"
+                        + " lib/wave/Two=0,40\t[]",
+                "");
+        MatchEvaluation evaluation = MatchEvaluation.evaluate(text(report), truth(), null);
+        Assert.assertEquals(evaluation.fullRows(), 1,
+                "only the full row enters the primary metrics");
+        Assert.assertEquals(evaluation.top1ExactPrimary(), 1);
+        Assert.assertEquals(evaluation.wrongOtherKind(), 0,
+                "a contributor row carries no name, so it cannot misname");
+        Assert.assertEquals(evaluation.libraryRecallCurrent(), 2,
+                "the contributor LIBRARY verdicts count into the recall as before");
+        Assert.assertEquals(evaluation.sourceRows(), 1,
+                "the source metrics still read the names cell, which only the full row fills");
     }
 
     private static Path text(String text) throws IOException {

@@ -13,9 +13,12 @@ import java.util.TreeSet;
  * the stage 1 reads, and the counters of the textual summary.
  *
  * <p><strong>The columns.</strong> {@code obf} is the binary name of the class of the
- * input; {@code verdict} is LIBRARY, APP, MIXED or UNKNOWN; {@code kind} is {@code full}
- * when the verdict carries awarded names and {@code verdict} otherwise — the evaluator of
- * the stage 1 counts the primary names over the {@code full} rows only; {@code names} is
+ * input; {@code verdict} is LIBRARY, APP, MIXED or UNKNOWN; {@code kind} is the kind of
+ * the outcome (the stage 4, task 4.3): {@code full} when the verdict carries awarded
+ * names — the evaluator of the stage 1 counts the primary names over the {@code full}
+ * rows only — {@code verdict} for a verdict without a name the passes wrote,
+ * {@code contributor} and {@code merged} for the outcomes of the contributor analysis by
+ * their source count, {@code none} for a class nothing explained; {@code names} is
  * the awarded names, and, when no name is awarded, the alternatives of the band — the list
  * of alternatives stays in the report even for the twins and for the lost uniqueness
  * (the decision D7), pipeline-separated; {@code stats} carries the numbers in the
@@ -98,17 +101,42 @@ public final class MatchReport {
     /** One row of the TSV for one class of the input. */
     public String row(MatchResult.ClassMatch match) {
         List<String> names = match.names().isEmpty() ? match.alternatives() : match.names();
-        String kind = match.names().isEmpty() ? "verdict" : "full";
         MatchTruth.ClassTruth t = truth == null ? null : truth.of(match.obf());
         return String.join("\t",
                 match.obf(),
                 match.verdict().name(),
-                kind,
+                kind(match),
                 String.join("|", names),
                 category(t, match.obf()),
                 verdictOf(t),
                 statsCell(match),
                 contributors(t));
+    }
+
+    /**
+     * The kind of the outcome (the stage 4, task 4.3): the five kinds of the plan
+     * section 4.6 in the column the evaluation of the stage 1 reads. {@code full} — the
+     * primary-full decision with the awarded name; {@code verdict} — a verdict without a
+     * name the passes or the experimental wave wrote (a twin, a lost uniqueness, a
+     * {@code LIKELY_LIBRARY}); {@code contributor} — the class one source explains (the
+     * task 4.2); {@code merged} — the class two and more sources explain; {@code none} —
+     * no explanation at all. The kind carries the primary decision by construction: the
+     * evaluator counts the primary names over the {@code full} rows only, and
+     * {@code ClassMatch.primaryDecision()} derives the same claim from the shape — the
+     * reading 6 of the stage file fixed the column as the carrier, so the TSV keeps its
+     * eight columns.
+     *
+     * @param match the outcome of one class of the input
+     * @return the kind cell of the report row
+     */
+    public static String kind(MatchResult.ClassMatch match) {
+        if (!match.names().isEmpty()) {
+            return "full";
+        }
+        if (match.contributor()) {
+            return match.sources().size() >= 2 ? "merged" : "contributor";
+        }
+        return match.verdict() == MatchResult.Verdict.UNKNOWN ? "none" : "verdict";
     }
 
     /** The problems of one class of the input: the record of the fired rule, or none. */
