@@ -63,6 +63,69 @@ public class MatchReportTest {
         }
     }
 
+    public void theVerdictsLineCountsMixedAmongTheKinds() {
+        Map<String, MatchResult.ClassMatch> classes = new TreeMap<>();
+        classes.put("a/lib", match("a/lib", MatchResult.Verdict.LIBRARY, List.of("lib/X"),
+                List.of("lib/X"), "", 0, false, 1.0, 1.0, 2, 7.0));
+        classes.put("a/mixed", match("a/mixed", MatchResult.Verdict.MIXED, List.of(),
+                List.of(), MatchProblem.PARTIAL, 0, false, 0.8, 0.0, 4, 9.0,
+                List.of(new MatchResult.Source("lib/donor/A", 0.4),
+                        new MatchResult.Source("lib/donor/B", 0.4)), 0.8));
+        classes.put("a/unk", match("a/unk", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
+                MatchProblem.WEAK_EVIDENCE, 0, false, 0, 0, 0, 3.0));
+        MatchReport report = new MatchReport(result(classes, Map.of()), null);
+        Assert.assertEquals(report.verdictsLine(),
+                "verdicts: LIBRARY 1, APP 0, MIXED 1, UNKNOWN 1",
+                "the contributor verdict of the task 4.2 stands in the counters");
+        Assert.assertEquals(report.problemsLine(), "problems: M-PARTIAL 1, M-WEAK-EVIDENCE 1",
+                "M-PARTIAL joins the census of the reasons");
+    }
+
+    public void theContributorRowCarriesTheSourcesInTheStatsCellAndNoName() {
+        MatchResult.ClassMatch merged = match("a/merged", MatchResult.Verdict.LIBRARY,
+                List.of(), List.of(), "", 0, false, 1.0, 0.0, 4, 9.0,
+                List.of(new MatchResult.Source("lib/donor/Alpha", 0.5),
+                        new MatchResult.Source("lib/donor/Beta", 0.5)), 1.0);
+        MatchResult.ClassMatch partial = match("a/partial", MatchResult.Verdict.MIXED,
+                List.of(), List.of(), MatchProblem.PARTIAL, 0, false, 0.7, 0.0, 3, 9.0,
+                List.of(new MatchResult.Source("lib/donor/Alpha", 0.4),
+                        new MatchResult.Source("lib/donor/Beta", 0.3)), 0.7);
+        MatchReport report = new MatchReport(result(Map.of("a/merged", merged,
+                "a/partial", partial), Map.of()), null);
+        Assert.assertEquals(report.row(merged),
+                "a/merged\tLIBRARY\tverdict\t\t\t\tcov=1,00 src lib/donor/Alpha=0,50"
+                        + " lib/donor/Beta=0,50\t",
+                "the names cell stays empty — a contributor is not a name — and the sources"
+                        + " with their shares stand in the stats cell");
+        Assert.assertEquals(report.row(partial),
+                "a/partial\tMIXED\tverdict\t\t\t\tM-PARTIAL cov=0,70 src lib/donor/Alpha=0,40"
+                        + " lib/donor/Beta=0,30\t",
+                "the code and the numbers share the cell by the convention of the rules");
+    }
+
+    public void thePartialProblemWarnsOnlyForTheMixedVerdict() {
+        MatchOptions options = MatchOptions.DEFAULTS;
+        MatchResult.ClassMatch mixed = match("a/mixed", MatchResult.Verdict.MIXED,
+                List.of(), List.of(), MatchProblem.PARTIAL, 0, false, 0.7, 0.0, 3, 9.0,
+                List.of(new MatchResult.Source("lib/a", 0.4),
+                        new MatchResult.Source("lib/b", 0.3)), 0.7);
+        MatchResult.ClassMatch decided = match("a/decided", MatchResult.Verdict.LIBRARY,
+                List.of(), List.of(), MatchProblem.PARTIAL, 0, false, 0.92, 0.0, 3, 9.0,
+                List.of(new MatchResult.Source("lib/a", 0.5),
+                        new MatchResult.Source("lib/b", 0.42)), 0.92);
+        MatchReport report = new MatchReport(result(Map.of("a/mixed", mixed,
+                "a/decided", decided), Map.of()), null);
+        MatchProblem mixedProblem = report.problems(mixed).get(0);
+        Assert.assertTrue(mixedProblem.isWarning(),
+                "a contested outcome warns: the sources argue about the kind or fall short");
+        Assert.assertTrue(mixedProblem.message().contains("libShare 0,85"), mixedProblem.message());
+        Assert.assertEquals(mixedProblem.location(), "a/mixed");
+        MatchProblem decidedProblem = report.problems(decided).get(0);
+        Assert.assertFalse(decidedProblem.isWarning(),
+                "the verdict was obtained: the residue only informs");
+        Assert.assertTrue(decidedProblem.message().contains("0,92"), decidedProblem.message());
+    }
+
     public void theTruthColumnsFillFromTheTruth() throws Exception {
         Path mappingFile = Files.createTempDirectory("match-report").resolve("mapping.txt");
         Files.writeString(mappingFile, "app.one.One -> a.x:\n", StandardCharsets.UTF_8);
@@ -150,7 +213,8 @@ public class MatchReportTest {
         classes.put("a/rare", match("a/rare", MatchResult.Verdict.UNKNOWN, List.of(), List.of(),
                 MatchProblem.RARE, 0, false, 0.9, 1.0, 1, 6.5));
         MatchReport report = new MatchReport(result(classes, Map.of("kept/N", "kept/N")), null);
-        Assert.assertEquals(report.verdictsLine(), "verdicts: LIBRARY 1, APP 1, UNKNOWN 3");
+        Assert.assertEquals(report.verdictsLine(), "verdicts: LIBRARY 1, APP 1, MIXED 0, UNKNOWN 3",
+                "the contributor verdict of the task 4.2 stands in the counters, here zero");
         Assert.assertEquals(report.problemsLine(),
                 "problems: M-WEAK-EVIDENCE 2, M-RARE 1",
                 "the counts descend, the codes break the ties");
@@ -205,6 +269,18 @@ public class MatchReportTest {
                                                 double evidenceWeight) {
         return new MatchResult.ClassMatch(obf, verdict, names, alternatives, problem, twinGroup,
                 anchor, recall, precision, rareMatched, evidenceWeight);
+    }
+
+    /** The same with the sources of a contributor outcome (the task 4.2). */
+    private static MatchResult.ClassMatch match(String obf, MatchResult.Verdict verdict,
+                                                List<String> names, List<String> alternatives,
+                                                String problem, int twinGroup, boolean anchor,
+                                                double recall, double precision, int rareMatched,
+                                                double evidenceWeight,
+                                                List<MatchResult.Source> sources,
+                                                double coverage) {
+        return new MatchResult.ClassMatch(obf, verdict, names, alternatives, problem, twinGroup,
+                anchor, recall, precision, rareMatched, evidenceWeight, sources, coverage);
     }
 
     /** A result over the given classes. */

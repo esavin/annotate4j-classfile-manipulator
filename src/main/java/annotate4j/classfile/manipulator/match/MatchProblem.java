@@ -44,6 +44,8 @@ public record MatchProblem(String code, Severity severity, String message, Strin
     public static final String NAME_AMBIGUOUS = MatchResult.M_NAME_AMBIGUOUS;
     /** The code of the rule «the name went to another class of the input». */
     public static final String TAKEN = MatchResult.M_TAKEN;
+    /** The code of the rule «a merged class with an unexplained remainder» (the stage 4). */
+    public static final String PARTIAL = MatchResult.M_PARTIAL;
 
     /**
      * The level of a problem. There is no error: a problem of the matching never blocks
@@ -144,6 +146,27 @@ public record MatchProblem(String code, Severity severity, String message, Strin
     }
 
     /**
+     * The sources of a merged class leave a remainder unexplained. A MIXED verdict is a
+     * contested outcome and warns — the sources argue about the kind or fall short of
+     * {@code libShare}; an APP or LIBRARY verdict was obtained, and the remainder only
+     * informs.
+     *
+     * @param location the class of the input
+     * @param coverage the non-overlapping share of the evidence the sources explain
+     * @param libShare the threshold the LIBRARY verdict asks
+     * @param mixed    whether the verdict is MIXED
+     * @return the problem
+     */
+    public static MatchProblem partial(String location, double coverage, double libShare,
+                                       boolean mixed) {
+        return new MatchProblem(PARTIAL, mixed ? Severity.WARNING : Severity.INFO,
+                "the sources explain " + fixed(coverage) + " of the evidence"
+                        + (mixed ? " and argue about the kind or fall short of libShare "
+                        + fixed(libShare) : "; the residue stays unexplained"),
+                location);
+    }
+
+    /**
      * The problem of one class of the input: the record of the rule the matcher fired,
      * with the numbers of the decision and the thresholds of the run. {@code null} when
      * no rule fired — the class took a verdict with a name.
@@ -187,6 +210,10 @@ public record MatchProblem(String code, Severity severity, String message, Strin
         }
         if (code.equals(TAKEN)) {
             return taken(match.obf());
+        }
+        if (code.equals(PARTIAL)) {
+            return partial(match.obf(), match.coverage(), options.libShare(),
+                    match.verdict() == MatchResult.Verdict.MIXED);
         }
         return new MatchProblem(code, Severity.INFO, "the rule " + code + " fired", match.obf());
     }

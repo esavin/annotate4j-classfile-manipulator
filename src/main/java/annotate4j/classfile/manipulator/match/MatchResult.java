@@ -45,6 +45,8 @@ public final class MatchResult {
     public static final String M_NAME_AMBIGUOUS = "M-NAME-AMBIGUOUS";
     /** The code of the rule «the name went to another class of the input». */
     public static final String M_TAKEN = "M-TAKEN";
+    /** The code of the rule «a merged class with an unexplained remainder» (the stage 4). */
+    public static final String M_PARTIAL = "M-PARTIAL";
 
     /** The verdict of one class of the input. */
     public enum Verdict {
@@ -52,8 +54,14 @@ public final class MatchResult {
         LIBRARY,
         /** The class is explained by the application base. */
         APP,
+        /** The sources of the class argue about the kind or leave too much unexplained. */
+        MIXED,
         /** No verdict: no compatible candidate, a fired threshold or a kind argument. */
         UNKNOWN
+    }
+
+    /** One source of a merged class: the binary name of the base and its share of the evidence. */
+    public record Source(String name, double share) {
     }
 
     /** The outcome of one class of the input. Immutable. */
@@ -70,10 +78,20 @@ public final class MatchResult {
         private final double precision;
         private final int rareMatched;
         private final double evidenceWeight;
+        private final List<Source> sources;
+        private final double coverage;
 
         ClassMatch(String obf, Verdict verdict, List<String> names, List<String> alternatives,
                    String problem, int twinGroup, boolean anchor, double recall,
                    double precision, int rareMatched, double evidenceWeight) {
+            this(obf, verdict, names, alternatives, problem, twinGroup, anchor, recall,
+                    precision, rareMatched, evidenceWeight, List.of(), 0.0);
+        }
+
+        ClassMatch(String obf, Verdict verdict, List<String> names, List<String> alternatives,
+                   String problem, int twinGroup, boolean anchor, double recall,
+                   double precision, int rareMatched, double evidenceWeight,
+                   List<Source> sources, double coverage) {
             this.obf = obf;
             this.verdict = verdict;
             this.names = List.copyOf(names);
@@ -85,6 +103,8 @@ public final class MatchResult {
             this.precision = precision;
             this.rareMatched = rareMatched;
             this.evidenceWeight = evidenceWeight;
+            this.sources = List.copyOf(sources);
+            this.coverage = coverage;
         }
 
         /** The binary name of the class of the input, slash form. */
@@ -92,7 +112,7 @@ public final class MatchResult {
             return obf;
         }
 
-        /** LIBRARY, APP or UNKNOWN. */
+        /** LIBRARY, APP, MIXED or UNKNOWN. */
         public Verdict verdict() {
             return verdict;
         }
@@ -150,15 +170,52 @@ public final class MatchResult {
         }
 
         /**
+         * The sources of a merged class (the stage 4, task 4.2): the binary names of the
+         * base with their shares of the original evidence, in the order the greedy search
+         * accepted them, the shares disjoint by construction. Empty for every outcome the
+         * passes decided — the sources exist only for a contributor verdict.
+         */
+        public List<Source> sources() {
+            return sources;
+        }
+
+        /**
+         * The non-overlapping share of the original evidence the union of the sources
+         * explains: every token counts once, the overlaps of the sources never double.
+         * {@code 0.0} outside a contributor verdict.
+         */
+        public double coverage() {
+            return coverage;
+        }
+
+        /** Whether the contributor analysis decided the class (the task 4.2). */
+        public boolean contributor() {
+            return !sources.isEmpty();
+        }
+
+        /**
          * The decision numbers in the shape the evaluation of the stage 1 reads:
          * {@code R/P/rare/alts} with a decimal comma and two decimals, for example
-         * {@code 1,00/1,00/2/1}. An anchor carries no numbers and renders empty.
+         * {@code 1,00/1,00/2/1}. An anchor carries no numbers and renders empty. A
+         * contributor outcome renders its own shape —
+         * {@code cov=<share> src <name>=<share>...} in the search order — the sources
+         * with their shares of the original evidence, the coverage the non-overlapping
+         * explanation; the code of the fired rule ({@code M-PARTIAL}) the report cell
+         * spells in front of it, by the convention «code + numbers».
          *
          * @return the stats cell of the report
          */
         public String stats() {
             if (anchor) {
                 return "";
+            }
+            if (contributor()) {
+                StringBuilder out = new StringBuilder("cov=").append(fixed(coverage))
+                        .append(" src");
+                for (Source source : sources) {
+                    out.append(' ').append(source.name()).append('=').append(fixed(source.share()));
+                }
+                return out.toString();
             }
             return fixed(recall) + "/" + fixed(precision) + "/" + rareMatched + "/"
                     + alternatives.size();

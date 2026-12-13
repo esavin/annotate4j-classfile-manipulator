@@ -178,12 +178,23 @@ public class MatcherRelationalTest {
     public void passesOneRepeatsTheLocalPassAndLeavesTheNeighborsUnknown() {
         MatchResult result = run(allNames(), base, MatchOptions.DEFAULTS.withPasses(1));
         Assert.assertEquals(result.classes().get("a/HubLike").verdict(), MatchResult.Verdict.LIBRARY);
-        for (String obf : List.of("a/Impl2", "a/Peer2", "a/KeptUser", "a/Pair1", "a/Pair2",
-                "a/Holder")) {
+        for (String obf : List.of("a/Impl2", "a/Peer2", "a/Pair1", "a/Pair2", "a/Holder")) {
             Assert.assertNotEquals(result.classes().get(obf).verdict(), MatchResult.Verdict.LIBRARY,
                     obf + " stays without a verdict at one pass");
             Assert.assertEquals(result.classes().get(obf).names(), List.of(), obf);
         }
+        // the pass of one pass leaves the user of the kept class unknown; the contributor
+        // analysis of the task 4.2 runs after the passes over the anchors at the stop —
+        // the pass 0 anchor of Kept speaks for the user — and gives it a verdict without
+        // a name, which one pass could never give and which is no pass verdict
+        MatchResult.ClassMatch user = result.classes().get("a/KeptUser");
+        Assert.assertEquals(user.verdict(), MatchResult.Verdict.LIBRARY);
+        Assert.assertEquals(user.names(), List.of(),
+                "the contributor verdict carries no name at any passes");
+        Assert.assertEquals(user.sources().stream().map(MatchResult.Source::name).toList(),
+                List.of("lib/extra/KeptUser"));
+        Assert.assertEquals(user.stats(), "cov=1,00 src lib/extra/KeptUser=1,00",
+                "the whole evidence explained: no M-PARTIAL residue");
         // one pass: no growth — the anchors are the pass 0 ones alone
         Assert.assertEquals(result.anchors(), Map.of("lib/extra/Kept", "lib/extra/Kept"));
         Assert.assertEquals(result.anchorsByPass(), List.of(1));
@@ -360,8 +371,11 @@ public class MatcherRelationalTest {
     /**
      * The exact TSV the stage 3 wrote over this fixture — captured from the stage 3 code
      * before the relational passes existed — must come back byte for byte at
-     * {@code passes=1}, and the default run must differ: the relational passes decide
-     * the classes one pass leaves unknown.
+     * {@code passes=1}, with the one change the stage 4 made below the passes: the
+     * contributor analysis of the task 4.2 runs over the anchors at the stop of the
+     * passes and explains the user of the kept anchor without a name. The default run
+     * must differ from the one-pass run: the relational passes decide the classes one
+     * pass leaves unknown.
      */
     public void theHandlerAtPassesOneWritesThePinnedLocalReport() throws Exception {
         Path one = Files.createTempDirectory("pin41-one").resolve("one.tsv");
@@ -376,14 +390,15 @@ public class MatcherRelationalTest {
                 "a/Holder\tUNKNOWN\tverdict\t\t\t\tM-WEAK-EVIDENCE\t",
                 "a/HubLike\tLIBRARY\tfull\tlib/hub/Hub\t\t\t1,00/1,00/2/1\t",
                 "a/Impl2\tUNKNOWN\tverdict\t\t\t\tM-RECALL 0,50/1,00/1/0\t",
-                "a/KeptUser\tUNKNOWN\tverdict\t\t\t\tM-WEAK-EVIDENCE\t",
+                "a/KeptUser\tLIBRARY\tverdict\t\t\t\tcov=1,00 src lib/extra/KeptUser=1,00\t",
                 "a/Pair1\tUNKNOWN\tverdict\t\t\t\tM-WEAK-EVIDENCE\t",
                 "a/Pair2\tUNKNOWN\tverdict\t\t\t\tM-WEAK-EVIDENCE\t",
                 "a/Peer2\tUNKNOWN\tverdict\t\t\t\tM-RECALL 0,50/1,00/1/0\t",
                 "lib/extra/Kept\tLIBRARY\tfull\tlib/extra/Kept\t\t\t\t",
                 "");
         Assert.assertEquals(Files.readString(one, StandardCharsets.UTF_8), expected,
-                "passes=1 repeats the stage 3 report byte for byte");
+                "passes=1 repeats the stage 3 report of the passes, with the contributor"
+                        + " verdict of the task 4.2 under it");
         Assert.assertTrue(out.toString(StandardCharsets.UTF_8).contains("passes=1"),
                 "the summary spells the rule line");
         // the default of six passes moves the same fixture: the relational passes decide

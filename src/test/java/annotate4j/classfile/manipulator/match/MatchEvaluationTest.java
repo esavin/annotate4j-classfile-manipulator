@@ -106,6 +106,27 @@ public class MatchEvaluationTest {
         Assert.assertEquals(evaluation.wave2RecallBuckets(), Map.of("0.70-0.81", 2L));
     }
 
+    public void mixedIsNeitherRecallNorFalse() throws Exception {
+        // the contributor verdict of the task 4.2: a MIXED row counts into no gate —
+        // not into the recall on the library truth, not into the false LIBRARY on the
+        // application truth, and it carries no name, so the primary metrics skip it
+        String report = String.join("\n",
+                header(),
+                "a/a\tMIXED\tverdict\t\t2\tLIBRARY\tM-PARTIAL cov=0,70 src lib/renamed/One=0,70\t[]",
+                "a/b\tMIXED\tverdict\t\t2\tAPP\tM-PARTIAL cov=0,75 src app/renamed/Entry=0,75\t[]",
+                "");
+        MatchEvaluation evaluation = MatchEvaluation.evaluate(text(report), truth(), null);
+        Assert.assertEquals(evaluation.libraryRecallCurrent(), 0,
+                "a MIXED verdict is no executable LIBRARY");
+        Assert.assertEquals(evaluation.falseLibraryOnApp(), 0,
+                "a MIXED verdict on the application truth is no false LIBRARY");
+        Assert.assertEquals(evaluation.wave2Additions(), 0);
+        Assert.assertEquals(evaluation.fullRows(), 0,
+                "no name: the primary metrics stay out");
+        Assert.assertEquals(evaluation.confusion().get("LIBRARY").get("MIXED"), 1L);
+        Assert.assertEquals(evaluation.confusion().get("APP").get("MIXED"), 1L);
+    }
+
     private static Path text(String text) throws IOException {
         Path file = Files.createTempDirectory("eval-report").resolve("report.tsv");
         Files.writeString(file, text, StandardCharsets.UTF_8);

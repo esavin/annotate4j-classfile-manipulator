@@ -304,10 +304,16 @@ unknown key or a wrong value as a preflight error:
 | `maxAlt` | 8 | the widest list of the names one verdict may carry |
 | `usePreservedNames` | true | false gives the pass 0 no anchors — the debug run of the plan; the anchors the passes grow stay |
 | `passes` | 6 | the ceiling of the relational passes (K ≤ 6 of the plan); the run stops when a pass adds no new full verdict; `passes=1` is the one-pass local baseline of the stage 3 |
+| `mixMinR` | 0.35 | the smallest recall a contributor step must reach over the remainder (the task 4.2) |
+| `mixMinP` | 0.20 | the smallest share of the source a contributor step must explain |
+| `mixRare` | 2 | the smallest number of the distinct rare tokens a contributor step must match |
+| `mixGap` | 0.15 | the smallest recall lead over a rival that explains the same tokens |
+| `maxSources` | 6 | how many sources one merged class may take at most |
+| `libShare` | 0.85 | the non-overlapping explanation a contributor verdict needs for LIBRARY over MIXED |
 
 `serialize()` spells the values in the `key=value;...` shape the summary prints, with a
 decimal point and two fixed decimals, always in the same order — the safe defaults give
-`minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6`.
+`minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6;mixMinR=0.35;mixMinP=0.20;mixRare=2;mixGap=0.15;maxSources=6;libShare=0.85`.
 The default of six is the K ≤ 6 of the plan section 4.5 whose repeated runs the
 appendix B carried into the safe default; `--rule passes=N` overrides it, and a run at
 `passes=1` repeats the one-pass report byte for byte.
@@ -332,6 +338,7 @@ outcome:
 | `M-TWO-KINDS` | the alternatives argue about LIBRARY and APP — no verdict |
 | `M-NAME-AMBIGUOUS` | a verdict without a name: the band spans packages, exceeds `maxAlt`, or the class is a twin |
 | `M-TAKEN` | the name went to another class of the input — an anchor, a twin group or a better score |
+| `M-PARTIAL` | the sources of a merged class (the task 4.2) leave a residue unexplained; warns on a MIXED verdict, informs where APP or LIBRARY was obtained |
 
 The alternatives are the candidates whose recall falls within `altR` of the winner's;
 the name list is the band only when it shares one package and fits in `maxAlt`. Two
@@ -370,6 +377,39 @@ have no numbers to carry, so their cell spells the code alone; a rule that fired
 a winner keeps both, the code and the numbers, so a row carries its reason and its
 numbers at once.
 
+### The contributor rules of the merged classes (stage 4, task 4.2)
+
+After the passes stop, every class still without a verdict is taken apart into its
+sources by `ContributorRules`: the best candidate explains a part of the evidence, its
+tokens are removed, the remainder explains the next one, up to `maxSources` sources.
+Every step needs a recall over the remainder of at least `mixMinR`, a share of the
+source of at least `mixMinP`, at least `mixRare` distinct rare tokens — and a lead of
+`mixGap` over a rival, a candidate that explains the same tokens (the weighed overlap
+at least half the best one's explanation). The verdict: APP when any source is a class
+of the application base, LIBRARY when the non-overlapping explanation reaches
+`libShare` of the evidence, MIXED otherwise. The compatibility filter of the passes
+does not apply to a donor: a merged class holds more methods than any one of its
+donors, and that is legitimate.
+
+A contributor verdict says what the class is, never what it is called: the verdict
+column takes MIXED beside LIBRARY and APP, the `names` cell stays empty (a contributor
+is not a name — the truth category 3 of the plan forbids naming a merged class after
+one of its donors), and the class becomes no anchor. The row carries the sources in the
+`stats` cell in the shape `cov=<share> src <name>=<share>...` with a decimal comma —
+the coverage of the original evidence and the disjoint share of every source in the
+search order — with the code `M-PARTIAL` in front of it when a residue stays:
+
+```
+a/PartMix   MIXED    verdict        M-PARTIAL cov=0,80 src lib/donor/Alpha=0,40 lib/donor/Beta=0,40
+a/Merged    LIBRARY  verdict        cov=1,00 src lib/donor/Alpha=0,50 lib/donor/Beta=0,50
+```
+
+The evaluation reads a contributor row like any verdict-only row: the primary metrics
+count the `full` rows only, a MIXED verdict is neither recall nor a false LIBRARY, and
+a contributor LIBRARY counts into the recall like a pass LIBRARY — the recall of the
+run now comes from the two mechanisms together. The summary counts MIXED in the
+verdicts line and `M-PARTIAL` in the problems line.
+
 ## The acceptance runs (stage 3; re-pinned by the stage 4)
 
 Two runs stand behind the numbers of the stage 3 acceptance (measured 2026-12-13, the
@@ -377,8 +417,11 @@ tables in [design/07](../design/07-known-class-match.md#the-acceptance-of-the-st
 the fixture run of the `r8-fixtures` group and the dataset run of the `bench` group.
 The stage 4 (task 4.1) re-pinned the dataset run over the new safe default — `passes` 6
 with the relational passes and the growing anchors; the recall moved 563 → 636
-(16.8% → 19.0%) with the false verdicts staying at one and wrong-kind names at zero
-(the tables in [design/07](../design/07-known-class-match.md#the-relational-passes-and-the-growth-of-the-anchors-task-41)).
+(16.8% → 19.0%) with the false verdicts staying at one and wrong-kind names at zero.
+The task 4.2 pinned the contributor verdicts beside them: 73 more rows carry a verdict
+after the contributor analysis (5 LIBRARY, 14 APP, 54 MIXED), the recall moved
+636 → 641 (19.2%), and the safety numbers did not move (the tables in
+[design/07](../design/07-known-class-match.md#the-relational-passes-and-the-growth-of-the-anchors-task-41)).
 
 The fixtures, no dataset needed — the compiled fixture sources are the application
 base, the obfuscated jar of the profile is the input, the mapping of the same run is

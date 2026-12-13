@@ -16,19 +16,21 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 /**
- * The dataset acceptance of the stage 3 (task 3.4; re-pinned by the stage 4, task 4.1):
- * the real {@code KnownMatch} run over the bench dataset end to end — the 104 library
- * jars of {@code known/lib} as the {@code --known} sources, {@code app-classes.jar} as
- * {@code --known-app}, the {@code obf-release.jar} as the input, the mapping of the
- * dataset given for {@code --expect-mapping} — over the safe defaults of the plan (the
- * stage 4 default: {@code minR} 0.60, {@code passes} 6 with the relational passes and
- * the growing anchors, no wave). The hard gates of the plan section 6 are asserted as
- * they stand: no more than 1% false {@code LIBRARY} on the application truth and never
- * a wrong-kind name; the recall and the accuracy of the primary names are pinned at
- * their measured place. The run without the application base (libonly) publishes beside
- * it: without the APP base the false verdicts grow — the direction the fresh checks of
- * 2026-12-12 taught for the prototype — and the two runs of one command line write
- * byte-identical reports.
+ * The dataset acceptance of the stage 3 (task 3.4; re-pinned by the stage 4 tasks 4.1
+ * and 4.2): the real {@code KnownMatch} run over the bench dataset end to end — the 104
+ * library jars of {@code known/lib} as the {@code --known} sources, {@code
+ * app-classes.jar} as {@code --known-app}, the {@code obf-release.jar} as the input, the
+ * mapping of the dataset given for {@code --expect-mapping} — over the safe defaults of
+ * the plan (the stage 4 default: {@code minR} 0.60, {@code passes} 6 with the relational
+ * passes and the growing anchors, the contributor analysis of the task 4.2 after the
+ * passes, no wave). The hard gates of the plan section 6 are asserted as they stand: no
+ * more than 1% false {@code LIBRARY} on the application truth and never a wrong-kind
+ * name; the recall and the accuracy of the primary names are pinned at their measured
+ * place, and the contributor verdicts — LIBRARY, APP and MIXED — are pinned beside them,
+ * so the share of the recall the contributor analysis brings stays visible. The run
+ * without the application base (libonly) publishes beside it: without the APP base the
+ * false verdicts grow — the direction the fresh checks of 2026-12-12 taught for the
+ * prototype — and the two runs of one command line write byte-identical reports.
  *
  * <p>The numbers are not assigned in advance: the first run publishes them on stdout,
  * the constants pin them afterwards. Until the pins stand the tests fall with the
@@ -48,18 +50,23 @@ public class KnownMatchBenchTest {
     /**
      * The measured numbers of 2026-12-13 on {@code fresh-2026-12-12} (the safe default
      * of the stage 4 with the application base: {@code passes} 6, the relational passes
-     * 2..K): the LIBRARY verdicts on the library truth (the recall), the false LIBRARY
-     * verdicts on the application truth, the full rows with a unique primary original
-     * outside the synthesized classes and of them the rows whose first name is that
-     * primary. The false counts are pinned exactly — every change of a safety number is
-     * loud; the recall and the names carry an interval of about one percentage point of
-     * their denominators, since the dataset is fixed by its manifest and the run is
-     * byte-deterministic (two runs of this very test write byte-identical reports), so
-     * the interval only admits a small implementation drift. The stage 3 baseline of the
-     * same command line was recall 563 (16.8%), full 544, exact 532; the stage 4 took
-     * the recall to 636 (19.0%) with the false verdicts staying at one.
+     * 2..K, the contributor analysis of the task 4.2): the LIBRARY verdicts on the
+     * library truth (the recall), the false LIBRARY verdicts on the application truth,
+     * the full rows with a unique primary original outside the synthesized classes and
+     * of them the rows whose first name is that primary, and the contributor verdicts
+     * the task 4.2 added (LIBRARY, APP, MIXED). The false counts are pinned exactly —
+     * every change of a safety number is loud; the recall and the names carry an
+     * interval of about one percentage point of their denominators, since the dataset is
+     * fixed by its manifest and the run is byte-deterministic (two runs of this very
+     * test write byte-identical reports), so the interval only admits a small
+     * implementation drift. The stage 4.1 run of the same command line was recall 636
+     * (19.0%), false 1, full 619, exact 606 and no contributor verdicts; the stage 3
+     * baseline was recall 563 (16.8%), full 544, exact 532. The contributor analysis
+     * added 73 verdicts — 5 LIBRARY (all on library truth, the recall 636 → 641), 14 APP
+     * (12 on application truth, the safe direction) and 54 MIXED (all on library truth,
+     * counted nowhere) — and moved no false verdict and no wrong-kind name.
      */
-    private static final long PINNED_RECALL = 636;
+    private static final long PINNED_RECALL = 641;
     private static final long RECALL_SLACK = 35;
     private static final long PINNED_FALSE = 1;
     private static final long PINNED_FULL = 619;
@@ -68,6 +75,12 @@ public class KnownMatchBenchTest {
     private static final long EXACT_SLACK = 25;
     /** The libonly numbers: the false verdicts grow without the APP base. */
     private static final long PINNED_LIBONLY_FALSE = 2;
+    /** The contributor verdicts of the task 4.2 over the dataset run, pinned beside the rest. */
+    private static final long PINNED_CONTRIBUTOR_LIBRARY = 5;
+    private static final long PINNED_CONTRIBUTOR_APP = 14;
+    private static final long PINNED_CONTRIBUTOR_MIXED = 54;
+    /** The slack of the contributor counts: two classes of a run of almost four thousand. */
+    private static final long CONTRIBUTOR_SLACK = 2;
 
     /** The exit code and the summary of one handler run. Immutable. */
     private static final class Run {
@@ -91,6 +104,10 @@ public class KnownMatchBenchTest {
     private MatchEvaluation libonly;
     private Run libonlyRun;
     private long libonlyMillis;
+    /** The contributor verdicts of the task 4.2, counted from the report of the full run. */
+    private long contributorLibrary;
+    private long contributorApp;
+    private long contributorMixed;
 
     @BeforeClass
     public void runTheAcceptanceRuns() throws Exception {
@@ -119,6 +136,10 @@ public class KnownMatchBenchTest {
         this.libonlyMillis = (System.nanoTime() - t2) / 1_000_000;
         this.full = MatchEvaluation.evaluate(fullReport, MatchBench.truth(), null);
         this.libonly = MatchEvaluation.evaluate(libonlyReport, MatchBench.truth(), null);
+        long[] contributors = countContributors(fullReport);
+        this.contributorLibrary = contributors[0];
+        this.contributorApp = contributors[1];
+        this.contributorMixed = contributors[2];
     }
 
     public void theSafeDefaultHoldsTheHardGates() {
@@ -138,7 +159,9 @@ public class KnownMatchBenchTest {
                     + full.falseLibraryOnApp() + " of " + full.appTruth() + ", wrongOtherKind="
                     + full.wrongOtherKind() + ", full=" + full.fullRows() + ", exact="
                     + full.top1ExactPrimary() + ", vendored LIBRARY " + full.vendoredLibraryVerdicts()
-                    + " of " + full.vendoredTruth() + ", libonly false=" + libonly.falseLibraryOnApp()
+                    + " of " + full.vendoredTruth() + ", contributors LIBRARY " + contributorLibrary
+                    + ", APP " + contributorApp + ", MIXED " + contributorMixed
+                    + ", libonly false=" + libonly.falseLibraryOnApp()
                     + "): the first run publishes them on stdout, the measured numbers go to "
                     + "docs/design/07-known-class-match.md and the constants of this test pin them");
         }
@@ -157,6 +180,13 @@ public class KnownMatchBenchTest {
                 "the vendored classes stand in the application base (typed sources, D25), so "
                         + "the matcher that finds their preserved name gives them APP — no "
                         + "vendored class takes a LIBRARY verdict");
+        Assert.assertTrue(Math.abs(contributorLibrary - PINNED_CONTRIBUTOR_LIBRARY) <= CONTRIBUTOR_SLACK
+                        && Math.abs(contributorApp - PINNED_CONTRIBUTOR_APP) <= CONTRIBUTOR_SLACK
+                        && Math.abs(contributorMixed - PINNED_CONTRIBUTOR_MIXED) <= CONTRIBUTOR_SLACK,
+                "the contributor verdicts of the task 4.2 stand at their pinned place: LIBRARY "
+                        + contributorLibrary + ", APP " + contributorApp + ", MIXED "
+                        + contributorMixed + " against " + PINNED_CONTRIBUTOR_LIBRARY + "/"
+                        + PINNED_CONTRIBUTOR_APP + "/" + PINNED_CONTRIBUTOR_MIXED);
     }
 
     public void twoRunsOfTheDatasetCommandLineWriteTheSameReport() throws Exception {
@@ -230,12 +260,39 @@ public class KnownMatchBenchTest {
         System.out.println(String.format(Locale.ROOT,
                 "== full: recall %d of %d (%.1f%%), false LIBRARY %d of %d (%.1f%%), "
                         + "wrongOtherKind %d, full %d, exact primary %d (%.1f%%), "
-                        + "vendored LIBRARY %d of %d, second run %d ms",
+                        + "vendored LIBRARY %d of %d, contributors LIBRARY %d, APP %d, "
+                        + "MIXED %d, second run %d ms",
                 full.libraryRecallCurrent(), full.libraryTruth(),
                 full.libraryRecallPerMille() / 10.0,
                 full.falseLibraryOnApp(), full.appTruth(), full.falseLibraryPerMille() / 10.0,
                 full.wrongOtherKind(), full.fullRows(), full.top1ExactPrimary(),
                 full.top1ExactPerMille() / 10.0,
-                full.vendoredLibraryVerdicts(), full.vendoredTruth(), fullMillis));
+                full.vendoredLibraryVerdicts(), full.vendoredTruth(),
+                contributorLibrary, contributorApp, contributorMixed, fullMillis));
+    }
+
+    /**
+     * The contributor verdicts of one report: the rows whose stats cell spells the
+     * contributor shape ({@code cov=...}), counted by their verdict — LIBRARY, APP,
+     * MIXED.
+     */
+    private static long[] countContributors(Path report) throws IOException {
+        long library = 0;
+        long app = 0;
+        long mixed = 0;
+        for (String line : Files.readAllLines(report, StandardCharsets.UTF_8)) {
+            String[] cells = line.split("\t", -1);
+            if (cells.length < 7 || !cells[6].contains("cov=")) {
+                continue;                    // no contributor shape in the stats cell
+            }
+            switch (cells[1]) {
+                case "LIBRARY" -> library++;
+                case "APP" -> app++;
+                case "MIXED" -> mixed++;
+                default -> {                  // a contributor row is never UNKNOWN
+                }
+            }
+        }
+        return new long[] {library, app, mixed};
     }
 }

@@ -89,6 +89,16 @@ import java.util.TreeSet;
  * decided by an earlier pass keeps its row with its numbers; its name is protected by
  * the anchor claim of every later pass.
  *
+ * <p><strong>The contributor analysis (the stage 4, task 4.2).</strong> After the passes
+ * stop and before any experimental wave, every class still without a verdict is taken
+ * apart by the {@link ContributorRules}: the best candidate explains a part of the
+ * evidence, its tokens are removed, the remainder explains the next one, up to
+ * {@link MatchOptions#maxSources()} sources, each step under its own thresholds
+ * ({@code mixMinR}, {@code mixMinP}, {@code mixRare}, {@code mixGap}). The verdict —
+ * APP, LIBRARY or MIXED — says what the class is, never what it is called: the outcome
+ * carries no name and becomes no anchor. A class the analysis cannot explain keeps the
+ * row the passes wrote.
+ *
  * @author Eugene Savin
  */
 public final class Matcher {
@@ -258,6 +268,25 @@ public final class Matcher {
                         }
                     }
                 }
+            }
+        }
+        // the contributor analysis of the stage 4 (task 4.2): strictly after the main
+        // passes and before any experimental wave — the classes the passes left without
+        // a verdict are taken apart into their sources; the insertion point of the wave
+        // of the task 4.4 stands after this loop
+        ContributorRules contributors = new ContributorRules(index, options, resolver);
+        for (Map.Entry<String, MatchResult.ClassMatch> entry : out.entrySet()) {
+            if (entry.getValue().verdict() != MatchResult.Verdict.UNKNOWN) {
+                continue;                    // a decided class is never taken apart
+            }
+            Fingerprint print = classes.get(entry.getKey());
+            if (print == null) {
+                continue;
+            }
+            MatchResult.ClassMatch contributor =
+                    contributors.analyze(entry.getKey(), print, bound, inputIndexes);
+            if (contributor != null) {
+                entry.setValue(contributor);
             }
         }
         return new MatchResult(out, bound, options, byPass);

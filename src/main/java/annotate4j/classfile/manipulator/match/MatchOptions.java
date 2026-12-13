@@ -15,6 +15,15 @@ package annotate4j.classfile.manipulator.match;
  * verdicts going 1 → 0 over two builds). The experimental {@code minR} 0.50 and the
  * weakened wave D20 are not part of the safe default and stay off.
  *
+ * <p><strong>The contributor parameters</strong> (the stage 4, task 4.2) govern the
+ * greedy search of the sources of a merged class: {@code mixMinR} 0.35 — the recall of
+ * a step relative to the remainder, {@code mixMinP} 0.20 — the share of the source the
+ * step explains, {@code mixRare} 2 — the distinct rare tokens a step must match,
+ * {@code mixGap} 0.15 — the recall lead over a rival that explains the same tokens,
+ * {@code maxSources} 6 — the widest list of sources, {@code libShare} 0.85 — the
+ * non-overlapping explanation a contributor verdict needs for LIBRARY over MIXED (the
+ * plan, appendix B).
+ *
  * <p>Every {@code with...} method returns a copy with one parameter changed — the
  * object itself never mutates, so a run keeps the options it started with and the
  * calibrations of {@code --rule} (the task 3.3) compose without side effects.
@@ -48,6 +57,18 @@ public final class MatchOptions {
      * carried the K ≤ 6 of the prototype into the default.
      */
     public static final int DEFAULT_PASSES = 6;
+    /** The safe default of the recall a contributor step must reach over the remainder. */
+    public static final double DEFAULT_MIX_MIN_R = 0.35;
+    /** The safe default of the share of the source a contributor step must explain. */
+    public static final double DEFAULT_MIX_MIN_P = 0.20;
+    /** The safe default of the distinct rare tokens a contributor step must match. */
+    public static final int DEFAULT_MIX_RARE = 2;
+    /** The safe default of the recall lead over a rival at a contributor step. */
+    public static final double DEFAULT_MIX_GAP = 0.15;
+    /** The safe default of the widest list of the sources of one merged class. */
+    public static final int DEFAULT_MAX_SOURCES = 6;
+    /** The safe default of the non-overlapping explanation a LIBRARY verdict asks. */
+    public static final double DEFAULT_LIB_SHARE = 0.85;
 
     /** The safe profile of the implementation: the defaults above, one pass, anchors on. */
     public static final MatchOptions DEFAULTS = new MatchOptions();
@@ -62,16 +83,25 @@ public final class MatchOptions {
     private final int maxAlt;
     private final boolean usePreservedNames;
     private final int passes;
+    private final double mixMinR;
+    private final double mixMinP;
+    private final int mixRare;
+    private final double mixGap;
+    private final int maxSources;
+    private final double libShare;
 
     /** The safe defaults of the plan (D14): one pass over the local tokens, anchors on. */
     public MatchOptions() {
         this(DEFAULT_MIN_EVIDENCE, DEFAULT_MIN_R, DEFAULT_MIN_P, DEFAULT_MIN_RARE,
-                DEFAULT_GAP, DEFAULT_BETA, DEFAULT_ALT_R, DEFAULT_MAX_ALT, true, DEFAULT_PASSES);
+                DEFAULT_GAP, DEFAULT_BETA, DEFAULT_ALT_R, DEFAULT_MAX_ALT, true, DEFAULT_PASSES,
+                DEFAULT_MIX_MIN_R, DEFAULT_MIX_MIN_P, DEFAULT_MIX_RARE, DEFAULT_MIX_GAP,
+                DEFAULT_MAX_SOURCES, DEFAULT_LIB_SHARE);
     }
 
     private MatchOptions(int minEvidence, double minR, double minP, int minRare, double gap,
                          double beta, double altR, int maxAlt, boolean usePreservedNames,
-                         int passes) {
+                         int passes, double mixMinR, double mixMinP, int mixRare,
+                         double mixGap, int maxSources, double libShare) {
         this.minEvidence = minEvidence;
         this.minR = minR;
         this.minP = minP;
@@ -82,6 +112,12 @@ public final class MatchOptions {
         this.maxAlt = maxAlt;
         this.usePreservedNames = usePreservedNames;
         this.passes = passes;
+        this.mixMinR = mixMinR;
+        this.mixMinP = mixMinP;
+        this.mixRare = mixRare;
+        this.mixGap = mixGap;
+        this.maxSources = maxSources;
+        this.libShare = libShare;
     }
 
     /** The smallest evidence weight a decision may stand on. */
@@ -134,64 +170,146 @@ public final class MatchOptions {
         return passes;
     }
 
+    /** The smallest recall a contributor step must reach over the remainder. */
+    public double mixMinR() {
+        return mixMinR;
+    }
+
+    /** The smallest share of the source a contributor step must explain. */
+    public double mixMinP() {
+        return mixMinP;
+    }
+
+    /** The smallest number of the distinct rare tokens a contributor step must match. */
+    public int mixRare() {
+        return mixRare;
+    }
+
+    /** The smallest recall lead over a rival that explains the same tokens. */
+    public double mixGap() {
+        return mixGap;
+    }
+
+    /** How many sources one merged class may take at most. */
+    public int maxSources() {
+        return maxSources;
+    }
+
+    /** The non-overlapping explanation a contributor verdict needs for LIBRARY over MIXED. */
+    public double libShare() {
+        return libShare;
+    }
+
     /** A copy with another evidence minimum. */
     public MatchOptions withMinEvidence(int minEvidence) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with another recall threshold. */
     public MatchOptions withMinR(double minR) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with another precision threshold. */
     public MatchOptions withMinP(double minP) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with another rare-match minimum. */
     public MatchOptions withMinRare(int minRare) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with another gap. */
     public MatchOptions withGap(double gap) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with another score exponent. */
     public MatchOptions withBeta(double beta) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with another width of the alternatives band. */
     public MatchOptions withAltR(double altR) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with another widest name list. */
     public MatchOptions withMaxAlt(int maxAlt) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with the pass 0 anchors turned off or on. */
     public MatchOptions withUsePreservedNames(boolean usePreservedNames) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /** A copy with another number of the passes. */
     public MatchOptions withPasses(int passes) {
         return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
-                usePreservedNames, passes);
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
+    }
+
+    /** A copy with another recall threshold of a contributor step. */
+    public MatchOptions withMixMinR(double mixMinR) {
+        return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
+    }
+
+    /** A copy with another precision threshold of a contributor step. */
+    public MatchOptions withMixMinP(double mixMinP) {
+        return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
+    }
+
+    /** A copy with another rare minimum of a contributor step. */
+    public MatchOptions withMixRare(int mixRare) {
+        return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
+    }
+
+    /** A copy with another rival gap of a contributor step. */
+    public MatchOptions withMixGap(double mixGap) {
+        return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
+    }
+
+    /** A copy with another widest list of the sources. */
+    public MatchOptions withMaxSources(int maxSources) {
+        return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
+    }
+
+    /** A copy with another LIBRARY share of the contributor verdict. */
+    public MatchOptions withLibShare(double libShare) {
+        return new MatchOptions(minEvidence, minR, minP, minRare, gap, beta, altR, maxAlt,
+                usePreservedNames, passes, mixMinR, mixMinP, mixRare, mixGap, maxSources,
+                libShare);
     }
 
     /**
@@ -232,6 +350,12 @@ public final class MatchOptions {
                 case "maxAlt" -> out.withMaxAlt(intValue(key, value));
                 case "usePreservedNames" -> out.withUsePreservedNames(booleanValue(key, value));
                 case "passes" -> out.withPasses(intValue(key, value));
+                case "mixMinR" -> out.withMixMinR(doubleValue(key, value));
+                case "mixMinP" -> out.withMixMinP(doubleValue(key, value));
+                case "mixRare" -> out.withMixRare(intValue(key, value));
+                case "mixGap" -> out.withMixGap(doubleValue(key, value));
+                case "maxSources" -> out.withMaxSources(intValue(key, value));
+                case "libShare" -> out.withLibShare(doubleValue(key, value));
                 default -> throw new IllegalArgumentException("the rule key \"" + key
                         + "\" names no parameter of MatchOptions");
             };
@@ -274,7 +398,8 @@ public final class MatchOptions {
      * with two fixed decimals, so the same options always serialize to the same text.
      *
      * @return for the defaults {@code minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;
-     * beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6}
+     * beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=6;mixMinR=0.35;
+     * mixMinP=0.20;mixRare=2;mixGap=0.15;maxSources=6;libShare=0.85}
      */
     public String serialize() {
         return "minEvidence=" + minEvidence
@@ -286,7 +411,13 @@ public final class MatchOptions {
                 + ";altR=" + fixed(altR)
                 + ";maxAlt=" + maxAlt
                 + ";usePreservedNames=" + usePreservedNames
-                + ";passes=" + passes;
+                + ";passes=" + passes
+                + ";mixMinR=" + fixed(mixMinR)
+                + ";mixMinP=" + fixed(mixMinP)
+                + ";mixRare=" + mixRare
+                + ";mixGap=" + fixed(mixGap)
+                + ";maxSources=" + maxSources
+                + ";libShare=" + fixed(libShare);
     }
 
     @Override

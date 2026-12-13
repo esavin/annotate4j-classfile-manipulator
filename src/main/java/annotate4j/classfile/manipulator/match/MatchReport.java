@@ -13,10 +13,10 @@ import java.util.TreeSet;
  * the stage 1 reads, and the counters of the textual summary.
  *
  * <p><strong>The columns.</strong> {@code obf} is the binary name of the class of the
- * input; {@code verdict} is LIBRARY, APP or UNKNOWN; {@code kind} is {@code full} when
- * the verdict carries awarded names and {@code verdict} otherwise — the evaluator of the
- * stage 1 counts the primary names over the {@code full} rows only; {@code names} is the
- * awarded names, and, when no name is awarded, the alternatives of the band — the list
+ * input; {@code verdict} is LIBRARY, APP, MIXED or UNKNOWN; {@code kind} is {@code full}
+ * when the verdict carries awarded names and {@code verdict} otherwise — the evaluator of
+ * the stage 1 counts the primary names over the {@code full} rows only; {@code names} is
+ * the awarded names, and, when no name is awarded, the alternatives of the band — the list
  * of alternatives stays in the report even for the twins and for the lost uniqueness
  * (the decision D7), pipeline-separated; {@code stats} carries the numbers in the
  * {@code R/P/rare/alts} shape with a decimal comma — an anchor carries none, its verdict
@@ -24,7 +24,12 @@ import java.util.TreeSet;
  * ({@code M-WEAK-EVIDENCE}, {@code M-NO-CANDIDATE}, {@code M-STRUCTURE}) have no numbers
  * to carry, so their cell spells the code alone; a rule that fired after a winner keeps
  * both, the code and the numbers ({@code M-RECALL 0,50/1,00/1/0}), so the census of the
- * blockers reads the reason and the numbers of every class from one row. The truth
+ * blockers reads the reason and the numbers of every class from one row. A contributor
+ * outcome (the task 4.2) spells its own numbers in the same convention — the code
+ * {@code M-PARTIAL} when a residue stays and then {@code cov=<share> src
+ * <name>=<share>...}, the sources with their disjoint shares in the search order; the
+ * names cell of a contributor row stays empty, for a contributor is never a name (D24).
+ * The truth
  * columns ({@code category}, {@code truth_verdict}, {@code truth}) stay empty unless the
  * run was given a truth: the category is the 1–4 of the plan (kept, renamed, merged,
  * synthesized), the verdict the provenance kind of the truth, the contributors the
@@ -121,19 +126,26 @@ public final class MatchReport {
         return out;
     }
 
-    /** The verdict counters: {@code verdicts: LIBRARY 12, APP 3, UNKNOWN 41}. */
+    /**
+     * The verdict counters: {@code verdicts: LIBRARY 12, APP 3, MIXED 2, UNKNOWN 41} —
+     * MIXED being the contributor verdict of the task 4.2, a verdict all the same, only
+     * not one a split or a rename may follow.
+     */
     public String verdictsLine() {
         int library = 0;
         int app = 0;
+        int mixed = 0;
         int unknown = 0;
         for (MatchResult.ClassMatch match : result.classes().values()) {
             switch (match.verdict()) {
                 case LIBRARY -> library++;
                 case APP -> app++;
+                case MIXED -> mixed++;
                 case UNKNOWN -> unknown++;
             }
         }
-        return "verdicts: LIBRARY " + library + ", APP " + app + ", UNKNOWN " + unknown;
+        return "verdicts: LIBRARY " + library + ", APP " + app + ", MIXED " + mixed
+                + ", UNKNOWN " + unknown;
     }
 
     /**

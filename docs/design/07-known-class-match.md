@@ -1013,4 +1013,114 @@ the input, the match, the report and the self-evaluation — takes **2:36 wall c
 suite, which builds the base three times and runs the matcher six times inside one
 JVM, peaks near 6 GB there.
 
+## The contributor rules of the merged classes (task 4.2)
+
+The stage 4 added `ContributorRules`: strictly after the passes stop and before any
+experimental wave, every class of the input still without a verdict is taken apart
+into its sources. The verdict answers *what the class is* — APP, LIBRARY or MIXED —
+never *what it is called*; the reading of the plan («род, имя и primary — разные
+результаты», and the line 24 of the stage file: the contributor-only match is no name
+for a merged class, D24) is fixed in code: the outcome carries no name, no
+alternatives, becomes no anchor and lends no relational token to any later decision —
+there is no later pass that could read one.
+
+**The evidence.** The evidence of the class is recomputed the way a pass would: the
+local tokens of the fingerprint plus the relational tokens the `AnchorResolver` spells
+for the anchors bound *at the stop of the passes* — the reading of the stage file
+(«его доказательство последнего прохода (локальные + реляционные через якоря на момент
+стопа)»): the final anchor map, which may hold anchors a reused decision never saw. On
+the relational fixture this moves a class the one-pass run left unknown
+(`a/KeptUser`, whose pass 0 anchor is its supertype): the passes=1 pin of the stage 4.1
+changed by exactly this row — the pins were consciously re-taken. The multiset, the
+cap of three and the `ln(N/df)` weights are the base's own; the candidates are the
+union of the postings of the evidence tokens — the same mechanism the passes use.
+
+**The rules of a step.** The best candidate over the *remainder* is ranked by
+`score = R × P^beta` with the tie-break of the passes (score → R → P → the variant
+order). R is the matched weight over the weight of the remainder; P is the matched
+weight over the whole weight of the candidate — its full weight, the symmetric reading
+the stage 4.1 fixed for the candidate side. A step stands when R ≥ `mixMinR` 0.35,
+P ≥ `mixMinP` 0.20, the distinct rare tokens of the explanation ≥ `mixRare` 2, and the
+lead of the best over a rival ≥ `mixGap` 0.15 on the recall over the remainder. The
+first rule that fails ends the search; the sources found stay. The same-name versions
+of a base class are one candidate family here: a step that accepts a name twice sums
+the shares into one source.
+
+**The rival, and the weighed reading of reading 5.** A rival is a candidate that
+explains *the same* tokens as the best of this step — and not any second candidate; a
+candidate over other tokens is a source of the next step. The stage file measures the
+overlap over «множества токенов, объяснённых лучшим» with the best as the scale; the
+implementation weighs the overlap instead of counting distinct tokens: the rival's
+share of the best one's explanation must reach one half *by weight*. The measured
+reason: every two same-shaped candidates share the common `D`-shape and `C` tokens
+whose weight is zero — a count over distinct tokens makes them all rivals (the
+overlap of two of them sits at two common tokens out of four and reads ≥ half), the
+gap collapses to zero and no merged class ever comes through; the weights separate the
+true rival (the same strings, the same substance) from the neighbour that only shares
+the shape. The rival's recall for the gap is its own matched weight over the same
+remainder; the rival needs no thresholds of its own — the gap does the work.
+
+**No structure filter.** The compatibility filter of the passes does not apply to a
+donor, and the test pins the case: a merged class of five methods is explained by
+donors of two methods — the filter (at most one method more than the candidate) would
+reject every honest explanation of a merged input, which is why the plan turns it off
+here.
+
+**The verdict.** APP when any source is a class of the application (the kind by
+`KnownIndex.SourceKind` of the variants of its name — the safe direction: such a class
+goes to the «rest», never into the LIBRARY count and never into the false LIBRARY
+gate); LIBRARY when the non-overlapping explanation reaches `libShare` 0.85 of the
+original evidence; MIXED otherwise. The reading of the *non-overlapping explanation*
+(the owner's decision): the share of the original evidence the union of the
+explanations covers, every token counted once — the steps remove the tokens they
+explain, so the explanations of the sources are disjoint by construction and the
+shares sum to the coverage; the report spells them per source. A residue above zero
+carries the code `M-PARTIAL` (the table 4.6), warning on a MIXED verdict — a contested
+outcome, by the spirit of the codes table (the kind argument warns) — and informing
+where a verdict was obtained and only a remainder stays.
+
+**The stats cell.** The convention «код + числа» of the stage 3 stands: the numbers of
+a contributor row are its own — `cov=<share> src <name>=<share>...`, the decimal comma
+of the report, the sources in the search order; the code `M-PARTIAL` stands in front
+of the numbers when a residue stays. The names cell of a contributor row stays empty
+(the alternatives of the failed pass are dropped — they are not the explanation
+anymore), and `kind` stays `verdict`, so the evaluator of the stage 1 reads the row
+like any verdict-only row: the primary metrics stay over the `full` rows, a MIXED
+verdict is neither recall nor a false LIBRARY, and a contributor LIBRARY counts into
+the recall like a pass LIBRARY — the recall of the run now comes from the two
+mechanisms together (`MatchEvaluationTest` pins the reading; the parser needed no
+change).
+
+**The measured numbers.** The dataset run of the bench stand (the protocol of 4.5,
+2026-12-13, `fresh-2026-12-12`, the safe default with the contributor analysis): the
+contributor analysis gave **73 verdicts** — 5 LIBRARY, 14 APP, 54 MIXED — over the 3 335
+classes the passes left unknown. The bench suite measured **~200–230 s per full handler
+run** (the stage 4.1 measured 2:36 wall clock for the whole CLI run — the contributor
+analysis adds on the order of a minute: one extra scoring walk over the ~3 300 unknown
+classes, steps included). The
+recall moved **636 → 641 of 3 332 (19.0% → 19.2%)**; the false LIBRARY verdicts stayed
+at **1 of 573 (0.1%)** and it is the same class the pass decided (`qi0` →
+`kotlin/jvm/functions/Function2`, R 0.82 over a 175-variant-wide candidate) — the
+contributor analysis added no false verdict and no wrong-kind name (0). Of the
+contributor verdicts: the 5 LIBRARY all stand on library truth (the truth names of the
+rows are exactly the sources — `SavedHttpRequest`, `FastOutLinearInInterpolator`,
+`ArrayMap` ← `SimpleArrayMap` + `ArrayMap`, `BZip2CompressorInputStream`,
+`DensityCompatHelperApi34Impl`); the 14 APP verdicts carry an APP source with the mean
+share 0.505 and stand 12 on application truth and 2 on library truth (both synthesized
+lambdas whose class-line truth is unreliable — and the APP verdict is the safe
+direction anyway); the 54 MIXED verdicts stand all on library truth with no APP source
+among their shares — a missed recall, counted nowhere, never a lie. The census of the
+former blockers moved by exactly the 73 rows: `M-STRUCTURE` 1190 → 1161 (29 explained),
+`M-RECALL` 1039 → 996 (43 explained), `M-AMBIGUOUS` 120 → 119 (1 explained),
+`M-RARE` 475, `M-WEAK-EVIDENCE` 370, `M-NAME-AMBIGUOUS` 54, `M-TAKEN` 8,
+`M-NO-CANDIDATE` 7, `M-TWO-KINDS` 2 — untouched: a class whose evidence never reached
+the minimum explains no donor pair under the `mixRare` 2 of a step. The fixture run of
+the `r8-fixtures` group holds its gates over the contributor analysis (renaming now
+decides 11 of 11 — the last class took a contributor APP verdict without a name,
+shrinking 10 of 10, optimizing 3 of 6, false 0, wrong-kind 0, exact 100% everywhere —
+every count inside its pinned slack).
+
+The bench test pins the contributor counts beside the gates (LIBRARY 5, APP 14, MIXED
+54, ±2) together with the recall 641, the false 1, the full 619 and the exact 606.
+
 *Last updated: 2026-12-13*
