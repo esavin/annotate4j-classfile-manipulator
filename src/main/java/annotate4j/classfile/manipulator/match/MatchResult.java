@@ -1,0 +1,206 @@
+package annotate4j.classfile.manipulator.match;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The outcome of one run of the {@link Matcher} (stage 3, task 3.2): one
+ * {@link ClassMatch} per class of the input, the map of the pass 0 anchors and the
+ * options the run kept. The structure is what the report of the task 3.3 turns into the
+ * TSV columns of the plan section 4.6 — the verdict, the names with the primary first,
+ * the decision numbers behind {@code stats}, the code of the rule that fired, the twin
+ * group — and the anchor map is what the {@code AnchorResolver} of the stage 4 takes as
+ * its parameter.
+ *
+ * <p>The numbers of a decision ({@link ClassMatch#recall()}, {@link ClassMatch#precision()},
+ * {@link ClassMatch#rareMatched()}, {@link ClassMatch#alternatives()}) are always
+ * reported, a fired threshold included; {@link ClassMatch#stats()} renders them in the
+ * {@code R/P/rare/alts} shape with a decimal comma — the shape the evaluation of the
+ * stage 1 reads. An anchor carries no decision numbers: its verdict came from the name,
+ * not from the evidence.
+ *
+ * @author Eugene Savin
+ */
+public final class MatchResult {
+
+    /** The code of the rule «the evidence weight is below the threshold». */
+    public static final String M_WEAK_EVIDENCE = "M-WEAK-EVIDENCE";
+    /** The code of the rule «no candidate shares a token». */
+    public static final String M_NO_CANDIDATE = "M-NO-CANDIDATE";
+    /** The code of the rule «the best candidate is incompatible structurally». */
+    public static final String M_STRUCTURE = "M-STRUCTURE";
+    /** The code of the rule «the recall of the winner is below the threshold». */
+    public static final String M_RECALL = "M-RECALL";
+    /** The code of the precision rule; the safe default turns it off ({@code minP} 0.00). */
+    public static final String M_PRECISION = "M-PRECISION";
+    /** The code of the rule «fewer rare matches than the minimum». */
+    public static final String M_RARE = "M-RARE";
+    /** The code of the rule «the next candidate does not fall behind enough». */
+    public static final String M_AMBIGUOUS = "M-AMBIGUOUS";
+    /** The code of the rule «the alternatives argue about the kind». */
+    public static final String M_TWO_KINDS = "M-TWO-KINDS";
+    /** The code of the rule «the verdict stays, the name does not come out of it». */
+    public static final String M_NAME_AMBIGUOUS = "M-NAME-AMBIGUOUS";
+    /** The code of the rule «the name went to another class of the input». */
+    public static final String M_TAKEN = "M-TAKEN";
+
+    /** The verdict of one class of the input. */
+    public enum Verdict {
+        /** The class is explained by a library of the base. */
+        LIBRARY,
+        /** The class is explained by the application base. */
+        APP,
+        /** No verdict: no compatible candidate, a fired threshold or a kind argument. */
+        UNKNOWN
+    }
+
+    /** The outcome of one class of the input. Immutable. */
+    public static final class ClassMatch {
+
+        private final String obf;
+        private final Verdict verdict;
+        private final List<String> names;
+        private final List<String> alternatives;
+        private final String problem;
+        private final int twinGroup;
+        private final boolean anchor;
+        private final double recall;
+        private final double precision;
+        private final int rareMatched;
+        private final double evidenceWeight;
+
+        ClassMatch(String obf, Verdict verdict, List<String> names, List<String> alternatives,
+                   String problem, int twinGroup, boolean anchor, double recall,
+                   double precision, int rareMatched, double evidenceWeight) {
+            this.obf = obf;
+            this.verdict = verdict;
+            this.names = List.copyOf(names);
+            this.alternatives = List.copyOf(alternatives);
+            this.problem = problem;
+            this.twinGroup = twinGroup;
+            this.anchor = anchor;
+            this.recall = recall;
+            this.precision = precision;
+            this.rareMatched = rareMatched;
+            this.evidenceWeight = evidenceWeight;
+        }
+
+        /** The binary name of the class of the input, slash form. */
+        public String obf() {
+            return obf;
+        }
+
+        /** LIBRARY, APP or UNKNOWN. */
+        public Verdict verdict() {
+            return verdict;
+        }
+
+        /**
+         * The awarded names, the primary first; empty for a verdict without a name — a
+         * fired name rule, a twin of a group, or a lost uniqueness.
+         */
+        public List<String> names() {
+            return names;
+        }
+
+        /**
+         * The alternatives of the decision: the names that explain the class as well as
+         * the winner (the band of {@code altR}), the winner first. The list stays even
+         * when no name is awarded — the twins of the decision D7 keep it in the report.
+         */
+        public List<String> alternatives() {
+            return alternatives;
+        }
+
+        /** The code of the rule that decided the outcome, or {@code ""} when none fired. */
+        public String problem() {
+            return problem;
+        }
+
+        /** The twin group: 1, 2, … for the members of a group, 0 for a class outside. */
+        public int twinGroup() {
+            return twinGroup;
+        }
+
+        /** Whether the pass 0 decided the class by its preserved name. */
+        public boolean anchor() {
+            return anchor;
+        }
+
+        /** The recall of the winner: the share of the evidence the winner explains. */
+        public double recall() {
+            return recall;
+        }
+
+        /** The precision of the winner: the share of the winner the evidence explains. */
+        public double precision() {
+            return precision;
+        }
+
+        /** How many distinct rare tokens the evidence and the winner share. */
+        public int rareMatched() {
+            return rareMatched;
+        }
+
+        /** The weight of the evidence of the class, in the units of the base weights. */
+        public double evidenceWeight() {
+            return evidenceWeight;
+        }
+
+        /**
+         * The decision numbers in the shape the evaluation of the stage 1 reads:
+         * {@code R/P/rare/alts} with a decimal comma and two decimals, for example
+         * {@code 1,00/1,00/2/1}. An anchor carries no numbers and renders empty.
+         *
+         * @return the stats cell of the report
+         */
+        public String stats() {
+            if (anchor) {
+                return "";
+            }
+            return fixed(recall) + "/" + fixed(precision) + "/" + rareMatched + "/"
+                    + alternatives.size();
+        }
+
+        @Override
+        public String toString() {
+            return obf + " " + verdict + " names=" + names + " problem=" + problem
+                    + (twinGroup == 0 ? "" : " twin=" + twinGroup) + (anchor ? " anchor" : "")
+                    + " stats=" + stats();
+        }
+
+        /** A double in the report shape: two decimals with a decimal comma. */
+        private static String fixed(double value) {
+            return String.format(java.util.Locale.ROOT, "%.2f", value).replace('.', ',');
+        }
+    }
+
+    private final Map<String, ClassMatch> classes;
+    private final Map<String, String> anchors;
+    private final MatchOptions options;
+
+    MatchResult(Map<String, ClassMatch> classes, Map<String, String> anchors, MatchOptions options) {
+        this.classes = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(classes));
+        this.anchors = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(anchors));
+        this.options = options;
+    }
+
+    /** One {@link ClassMatch} per class of the input, keyed by the binary name, sorted. */
+    public Map<String, ClassMatch> classes() {
+        return classes;
+    }
+
+    /**
+     * The anchors the pass 0 bound: the obfuscated binary name → the original binary
+     * name — here they are equal, the class kept its name — in the shape the
+     * {@code AnchorResolver} of the stage 4 takes as its parameter.
+     */
+    public Map<String, String> anchors() {
+        return anchors;
+    }
+
+    /** The options the run kept: the safe defaults with the overrides applied. */
+    public MatchOptions options() {
+        return options;
+    }
+}

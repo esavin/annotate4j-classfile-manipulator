@@ -540,4 +540,141 @@ sorted. The base does not have to be complete: a class of the input no variant o
 base holds leaves no posting and no name, and its match stays `UNKNOWN` — the safe
 outcome the plan names.
 
+## The matcher, pass 1 (task 3.2)
+
+`Matcher`
+(`src/main/java/annotate4j/classfile/manipulator/match/Matcher.java`) turns the base and
+the fingerprints of the input into one `MatchResult` — a `ClassMatch` per class, the map
+of the anchors, and the `MatchOptions` the run kept. The pass 1 works over the local
+tokens of the fingerprints only; the relational passes 2..K with the anchored tokens,
+the `ContributorRules` and the weakened wave are the stage 4 — `passes` stays 1 in the
+options and the wave D20 is off.
+
+### Pass 0: the anchors
+
+A class of the input whose binary name the base holds has kept its name: with
+`usePreservedNames` (default true) it becomes an anchor — the verdict carries its own
+name, the kind answers the variants of the name in the base, APP when any variant of
+the name stands in an APP source (a name in both kinds answers APP, the convention the
+truth model of the stage 1 fixed), and the stats cell stays empty: the verdict came
+from the name, not from evidence, so no decision numbers exist for it. The anchors are
+also the map `obf → original` the `AnchorResolver` of the stage 4 takes; here the two
+names are equal. With `usePreservedNames` false the pass 0 binds nothing and the same
+class goes through the pass 1 like every other — the debug run of the plan, whose
+release verdict must not change.
+
+### The evidence, the candidates, the score
+
+The evidence of a class is the multiset of its local tokens: every distinct token
+counted with the multiplicity capped at `CAP` 3 and weighed by `ln(N/df)` of the base —
+the same cap and the same weights the variant weights of the index count. The
+candidates are the union of the postings of its tokens. For one candidate:
+
+- **R, the recall** — the share of the evidence the candidate explains: the matched
+  weight over the whole evidence weight, every matched token counted with the
+  *input-side* multiplicity capped at 3;
+- **P, the precision** — the share of the candidate the evidence explains: the matched
+  weight over the weight of the variant, every matched token counted with the
+  *candidate-side* multiplicity capped at 3 (the variant weight the index precomputed);
+- **score = R × P^beta**, `beta` 0.50 — the ranking key.
+
+The ranking sorts by score, then R, then P, then the binary name — and for the variants
+of one name by origin, version and read order, the order `KnownVariant.compareTo`
+carries. The plan spells the tie-break as score → R → P → binary name; the variant
+order behind the name is this design's completion, needed because one name may stand in
+the base in several versions.
+
+### The compatibility filter
+
+The filter is a veto, never a proof: the kinds match (class, interface, annotation,
+enum), the input holds at most one method and two fields more than the candidate and
+not more interfaces, the superclass stays in its category — and, when external, is the
+same class, read from the `C` token whose source is `super` — and the external
+interfaces of the input (the `C` tokens with the source `interface`) stand in the
+candidate. The `abstract` and `final` flags stay out (the optimizer both drops and
+gains them), and the constructor count stays out too: the plan's filter list does not
+name it, and `methodCount` includes the constructors already. The veto reads the
+structural facts of `Fingerprint` only — counters cannot prove anything (the plan
+section 3.3), they can only argue a shape away.
+
+**The chosen reading of the veto.** The plan drops the incompatible candidates at step
+3 and the codes table says «the best candidate is incompatible». The implementation
+follows the task text — *the incompatible best candidate is no victory*: when the
+best-scoring candidate fails the filter, the class takes `M-STRUCTURE` and no verdict,
+even if a compatible candidate stands behind it. A lower candidate that argues against
+a better explanation is not trusted. When the best candidate is compatible, the
+incompatible ones behind it simply leave the ranking, the band and the gap.
+
+### The decision rules
+
+One fixed cascade, the first fired rule names the outcome — the order of the table of
+the plan section 4.5:
+
+| order | rule | code | safe default |
+|---|---|---|---|
+| 1 | evidence weight | `M-WEAK-EVIDENCE` | ≥ 5 |
+| 2 | candidates exist | `M-NO-CANDIDATE` | the postings name at least one variant |
+| 3 | the best is compatible | `M-STRUCTURE` | the filter above |
+| 4 | recall of the winner | `M-RECALL` | ≥ 0.60 (0.50 — experimental, not the default) |
+| 5 | precision of the winner | `M-PRECISION` | ≥ 0.00 — off; 0.05 is the stricter parameter |
+| 6 | rare matches | `M-RARE` | ≥ 2, distinct matched tokens with `df` ≤ `RARE_DF` 20 |
+| 7 | gap | `M-AMBIGUOUS` | the next candidate trails by ≥ 0.15 |
+| 8 | one kind in the band | `M-TWO-KINDS` | the alternatives agree in LIBRARY/APP |
+| 9 | one name out of the band | `M-NAME-AMBIGUOUS` | one package, ≤ `maxAlt` 8 |
+
+`M-PRECISION` is this design's name for the precision rule: the codes table of the plan
+section 4.6 gives it no code, and a fired rule must name itself in the report. With the
+safe default `minP` 0.00 the rule never fires.
+
+**The chosen readings of the band and of the gap.** The alternatives are the compatible
+candidates whose recall falls within `altR` 0.03 of the recall of the *winner* — the
+winner is the score-best candidate, and the band is a band over R, never over score, as
+the plan says; building the band around the winner's own recall keeps the winner inside
+it, which a band around the maximal R would not guarantee. The gap rule weighs the
+score of the winner against the score of the first compatible candidate outside the
+band: the ranking metric is the score, the band deviates from it deliberately, and the
+incompatible candidates are no explanations to trail behind. Both readings are the
+conventions of this implementation, chosen where the plan text allows two; the
+prototype numbers of the stage 3.4 compare against them.
+
+The verdict of a decided class is the kind of the winner's name — APP when any variant
+of the name stands in an APP source. The name list comes out of the band only when all
+its names share one package and fit in `maxAlt`; otherwise the verdict stands and the
+name does not (`M-NAME-AMBIGUOUS`). The list of alternatives — the distinct names of
+the band, in the ranking order — stays on the result either way: the report of the
+decision D7 needs it even where the name is withheld.
+
+### First the twins, then the uniqueness
+
+The classes with equal fingerprints — equal facts, equal tokens, therefore equal
+candidates, equal scores and one band of alternatives — form a **twin group** (the
+decision D7) before the rule «one source — one class of the input» speaks. The chosen
+key is the equality of the fingerprints: the task text says «equal fingerprints», the
+stage file says «the same set of indistinguishable alternatives», and the first implies
+the second — equal fingerprints cannot give different bands. Two classes with one band
+but different fingerprints are *not* twins: they are distinguishable, and the
+uniqueness rule is exactly what resolves them. Inside a group the true name is not
+given out: the members keep the verdict and the list of alternatives, carry the code
+`M-NAME-AMBIGUOUS` (a verdict without a name — the codes table has no twin code of its
+own) and a twin group number; the suffix `$$twin<N>` is the stage 5.
+
+Then the uniqueness. Every awarded name is claimed by its class, every twin group
+claims the winners of its members, and every anchor claims its own name — the anchor
+holds it with the highest claim there is. A name held by an anchor or by a twin group
+is out of reach for a singleton: the singleton keeps the verdict and the numbers, loses
+the names and takes `M-TAKEN`. Among the singletons the best score keeps the name —
+score → R → P, and, where the plan's «binary name» cannot split the claimants because
+they claim one and the same name, the name of the claimant itself — and the rest take
+`M-TAKEN`: the verdict and the numbers stay, the names do not. The stage test pins the
+shape: two indistinguishable classes stay both without a name and without `M-TAKEN`,
+and a third, distinguishable class claiming their name loses it.
+
+### What the stage 4 adds
+
+The anchors of the pass 0 become the map of the `AnchorResolver`; the anchored `F`,
+`B`, `BC` and `SUB` tokens, the passes 2..K with the stop condition, the full verdicts
+as the anchors of the next pass, `ContributorRules`, `MIXED` and `LIKELY_LIBRARY`, and
+the codes `M-PARTIAL`/`M-WEAK-METHOD`/`M-PRIMARY-UNKNOWN` belong to the stage 4 and to
+the report of the task 3.3. The `passes` parameter of `MatchOptions` stays 1 here.
+
 *Last updated: 2026-12-13*

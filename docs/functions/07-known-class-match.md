@@ -233,4 +233,72 @@ most 20 is rare. The multiplicity of a token in one class counts with the cap of
 in the evidence weight of the variant as in the scores of the matcher. A class outside
 the base holds no posting and no name: its match stays `UNKNOWN`.
 
+## The matcher and its options (stage 3)
+
+`Matcher`
+(`src/main/java/annotate4j/classfile/manipulator/match/Matcher.java`) matches the
+classes of the input against the base: the pass 0 binds the anchors, the pass 1 ranks
+every class without a verdict over its local tokens, and `MatchResult` carries one
+`ClassMatch` per class — the verdict, the names (the primary first), the alternatives,
+the code of the fired rule, the twin group and the numbers — plus the map of the
+anchors and the options of the run.
+
+### MatchOptions
+
+The thresholds of the decision rules are the immutable `MatchOptions`
+(`src/main/java/annotate4j/classfile/manipulator/match/MatchOptions.java`) with the
+safe defaults of the plan (the decision D14, appendix B). Every `with...` method
+returns a copy with one parameter changed — the object never mutates, so `--rule`
+overrides (the task 3.3) compose without side effects:
+
+| parameter | default | what it does |
+|---|---|---|
+| `minEvidence` | 5 | the smallest evidence weight a decision may stand on |
+| `minR` | 0.60 | the smallest recall of the winner (0.50 — experimental, not the default) |
+| `minP` | 0.00 | the smallest precision of the winner; 0.00 turns the rule off, 0.05 is stricter |
+| `minRare` | 2 | the smallest number of the matched rare tokens |
+| `gap` | 0.15 | the smallest score gap of the next candidate behind the alternatives |
+| `beta` | 0.50 | the exponent of the ranking score `R × P^beta` |
+| `altR` | 0.03 | the width of the R band the alternatives are picked in |
+| `maxAlt` | 8 | the widest list of the names one verdict may carry |
+| `usePreservedNames` | true | false gives the pass 0 no anchors — the debug run of the plan |
+| `passes` | 1 | the passes 2..K with the relational proofs are the stage 4 |
+
+`serialize()` spells the values in the `key=value;...` shape the summary prints, with a
+decimal point and two fixed decimals, always in the same order — the safe defaults give
+`minEvidence=5;minR=0.60;minP=0.00;minRare=2;gap=0.15;beta=0.50;altR=0.03;maxAlt=8;usePreservedNames=true;passes=1`.
+
+### The rules and their codes
+
+For every class of the input without a verdict the matcher gathers the candidates from
+the postings of its tokens, weighs the evidence with the capped multiplicities and the
+`ln(N/df)` weights of the base, ranks by `score = R × P^beta` (equalities: score → R →
+P → binary name) and runs the rules in one fixed order; the first fired rule names the
+outcome:
+
+| code | when |
+|---|---|
+| `M-WEAK-EVIDENCE` | the evidence weight is below `minEvidence` |
+| `M-NO-CANDIDATE` | no posting names a candidate |
+| `M-STRUCTURE` | the best candidate fails the compatibility filter — no victory |
+| `M-RECALL` | the recall of the winner is below `minR` |
+| `M-PRECISION` | the precision of the winner is below `minP` (never fires under the default 0.00) |
+| `M-RARE` | fewer than `minRare` distinct rare tokens match |
+| `M-AMBIGUOUS` | the next candidate outside the band trails by less than `gap` |
+| `M-TWO-KINDS` | the alternatives argue about LIBRARY and APP — no verdict |
+| `M-NAME-AMBIGUOUS` | a verdict without a name: the band spans packages, exceeds `maxAlt`, or the class is a twin |
+| `M-TAKEN` | the name went to another class of the input — an anchor, a twin group or a better score |
+
+The alternatives are the candidates whose recall falls within `altR` of the winner's;
+the name list is the band only when it shares one package and fits in `maxAlt`. Two
+classes with equal fingerprints form a twin group before the uniqueness: they keep the
+verdict and the alternatives, but no true name is given out inside the group, and no
+member takes `M-TAKEN`. The verdict of a decided class is the kind of the winner's
+name: LIBRARY or APP.
+
+The numbers of the decision travel in the `stats` cell of the report in the shape
+`R/P/rare/alts` with a decimal comma and two decimals, for example
+`1,00/1,00/2/1` — the shape the evaluation of the stage 1 reads. An anchor carries no
+numbers: its verdict came from the preserved name, and its stats cell stays empty.
+
 *Last updated: 2026-12-13*
