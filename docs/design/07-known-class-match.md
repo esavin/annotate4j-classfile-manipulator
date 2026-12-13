@@ -1602,4 +1602,94 @@ task 5.2 consciously re-takes that pin — the twins join the requests — and t
 `new` cell of the apply report spells `prefix$$twin<N>` for them, never the true
 candidate (pinned over the jar, the apply report and, in the task 5.3, the mapping).
 
-*Last updated: 2026-12-13*
+## The mapping out (stage 5, task 5.3)
+
+The output flag is **`--mapping-out <file>`**: the plan 4.8 spoke of `--mapping` as
+the output, but with the stage 1 the flag is taken — it is the input of the truth for
+`--expect-mapping`/`--evaluate`. The reading was marked for the owner and resolved by
+it: the input stays `--mapping`, the output is the new `--mapping-out`, and in v1 the
+flag is legal **only together with `--rename`** — a wrong command line otherwise,
+exit 2 (proposed-mapping without a written jar is outside v1). The same reading
+extends the preflight of the apply: `--rename`, `--split` and `--mapping-out` all
+demand exactly one input artifact, and none of them combines with `--evaluate`.
+
+The file is built over the **applied** `RenameChange.CLASS` changes of the pipeline —
+which are exactly the kept requests of the discard: `apply()` is all or nothing, a
+green run reports no errors, so every kept request was applied and no other class
+change exists. The consequence the plan asks for holds by construction: a refused
+request spells no line (the class kept its obfuscated name), an already-named row
+spells no line (nothing was applied), the twins spell their honest
+`prefix$$twin<N>` lines (they are applied changes). The direction of the line is the
+standard one, `restored -> obfuscated:`, the names dotted, the lines sorted by the
+restored name, UTF-8, no header and no date — two runs of one command line write a
+byte-identical file. The members are not spelled (4.9: the members are not restored in
+v1).
+
+**The mapping is written after the publication of the destination**, inside the
+pipeline and behind the green post-check: the mapping always corresponds to the jar
+that is actually there. A run whose post-check refused the destination writes no
+mapping, and a run that had nothing to apply (every row already named or refused)
+writes none either — no published jar, no mapping. The failure mode is pinned through
+the seam: the test breaks a model after the application, sees the destination refused
+and the mapping absent, and sees the file written on the green path.
+
+**The independent consumer.** `MappingFile.parse` reads the file back without any
+knowledge of the pipeline: the parse keys every class by the obfuscated side of its
+class line — the direction of the format — so the pairing reads
+`originals(obf) ⊇ {restored}` for every `RENAMED` row of `-apply.tsv`, one `PURE`
+category per applied class, and the class count of the parse equals the applied count.
+The pairing of the mapping and the apply report converges row by row; the r8-fixture
+acceptance runs the same pairing over the RENAME_ONLY fixture end to end.
+
+## The split (stage 5, task 5.3)
+
+`--split <directory>` writes the two parts `library.jar` and `rest.jar` into the
+directory — the names fixed by the plan. The plan 4.7 demands a **filtered writer over
+the existing `StoredEntry`**: the current `JarWriter` writes a whole space, and
+rebuilding spaces through `addClass` would lose the original bytes, the original paths
+and the resources. The writer is `EntryJarWriter` of the space package, beside
+`JarWriter` (design 03): it writes a given list of entries by the writer's own
+contract — the order given, the unchanged bytes, a renamed class under its new
+canonical path, nothing partial, the temporary file and the move into place — and it
+adds nothing and drops nothing: what belongs to an output is the caller's decision.
+`JarWriter` itself is unchanged; the reuse takes the package-private mechanics (the
+content, the zip entry, the preflight, the temporary file, the discard), and the
+signature predicate `isSignatureFile` is public now for the one caller outside the
+package — the visibility widened, the rule untouched.
+
+**The routing.** The classes go by the **executable** verdicts of the match rows: a
+row with the verdict `LIBRARY` — every class file of its family, the multi-release
+versions with their base — to `library.jar`; every other verdict (`APP`, `MIXED`,
+`UNKNOWN`, `LIKELY_LIBRARY`) to `rest.jar`. The family is never separated: the
+versioned files are addressed by the binary name of their class, so they follow their
+base wherever it goes. Every non-class entry — resources, the manifest, the directory
+entries — goes to `rest.jar`. The signature entries go to **neither** part,
+unconditionally — not only when class files changed: the parts are incomplete jars,
+and a signature over an incomplete jar states something untrue. A class file with no
+match row (a module descriptor of the input) lands in `rest.jar`, outside the census.
+
+**The order with the rename** (the reading 3 of the stage file): the split runs after
+the rename and its publication, over the same renamed space; the caller hands the
+applied map «new → obf» in, and the part of a class is decided by the verdict of its
+**input** row while the bytes are the renamed ones — the counters of the parts are
+counted over the verdicts of the input rows. `--split` without `--rename` is legal
+and addresses the input names directly. A failed rename phase — the gates blocked it,
+or the post-check refused the destination — skips the split (exit 1, no parts): an
+unpublished jar is not split. A failed **part write** is a failure of the run (exit
+1); the other part is still written.
+
+**The parts and their summary.** Both parts are written even when empty — an empty
+part is an empty jar (the reading 7). The parts are not self-contained: no rename
+oracle is applied to them (the reading 9), and their publication is the writer's own
+temporary-file-and-move protection — no staging of the apply pipeline on top. The
+summary carries two lines, after the pipeline lines:
+
+    split: library <entries> entries / <classes> classes, rest <entries> entries / <classes> classes
+    split verdicts: library LIBRARY n; rest UNKNOWN m, LIKELY_LIBRARY k
+
+The census is the reading fixed here (the form is the executor's choice, documented in
+functions/07): the verdicts of the part in the fixed order `LIBRARY, APP, MIXED,
+UNKNOWN, LIKELY_LIBRARY`, only the non-zero counts, keyed by the input rows the same
+way the parts are keyed. The existing lines of 5.1/5.2 do not move.
+
+*Last updated: 2026-12-14*

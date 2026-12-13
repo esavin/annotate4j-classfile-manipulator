@@ -2,6 +2,7 @@ package annotate4j.classfile.manipulator.space;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.jar.Manifest;
 
 /**
@@ -29,7 +30,18 @@ public final class MultiReleaseManifest {
      * @return {@code true} when the manifest says {@code Multi-Release: true}
      */
     public static boolean isMultiRelease(ClassSpace space) {
-        for (StoredEntry entry : space.entries()) {
+        return isMultiRelease(space.entries());
+    }
+
+    /**
+     * The same read over a list of entries — what the filtered writer of a subset asks,
+     * for the manifest of the entries it was given.
+     *
+     * @param entries the entries of the jar, in the order they are written
+     * @return {@code true} when the manifest says {@code Multi-Release: true}
+     */
+    public static boolean isMultiRelease(List<StoredEntry> entries) {
+        for (StoredEntry entry : entries) {
             if (!entry.isClassFile() && PATH.equals(entry.outputPath()) && entry.bytes() != null) {
                 try {
                     String value = new Manifest(new ByteArrayInputStream(entry.bytes())).getMainAttributes().getValue("Multi-Release");
@@ -43,14 +55,19 @@ public final class MultiReleaseManifest {
     }
 
     /**
-     * The path of the manifest of the entries for the messages: {@code META-INF/MANIFEST.MF},
-     * or {@code (no manifest)} when the entries hold none.
+     * The path of the manifest of the entries of a jar for the messages: {@code
+     * META-INF/MANIFEST.MF}, or {@code (no manifest)} when the entries hold none.
      *
      * @param space the space
-     * @return the path of the manifest, or {@code (no manifest)}
+     * @return the path of the manifest
      */
     public static String manifestPath(ClassSpace space) {
-        for (StoredEntry entry : space.entries()) {
+        return manifestPath(space.entries());
+    }
+
+    /** The path of the manifest of a list of entries, or {@code (no manifest)}. */
+    public static String manifestPath(List<StoredEntry> entries) {
+        for (StoredEntry entry : entries) {
             if (PATH.equals(entry.outputPath())) {
                 return PATH;
             }

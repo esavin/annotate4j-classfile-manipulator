@@ -86,7 +86,10 @@ import java.util.zip.ZipFile;
  *
  * <p>The seam of the tests: {@link Hook} is called after the application and before
  * the write, so a test can break a model and see the post-check refuse the
- * destination.
+ * destination. When the run was given {@code --mapping-out}, the applied class
+ * renames are written as the mapping file of the standard direction right after the
+ * destination is published — the mapping matches the written jar, a refused
+ * publication writes no mapping.
  *
  * @author Eugene Savin
  */
@@ -201,11 +204,18 @@ final class KnownMatchApply {
         private final List<String> summary;
         private final List<String> failures;
         private final boolean published;
+        private final Map<String, String> applied;
 
         Outcome(List<String> summary, List<String> failures, boolean published) {
+            this(summary, failures, published, Map.of());
+        }
+
+        Outcome(List<String> summary, List<String> failures, boolean published,
+                Map<String, String> applied) {
             this.summary = List.copyOf(summary);
             this.failures = List.copyOf(failures);
             this.published = published;
+            this.applied = java.util.Collections.unmodifiableMap(new TreeMap<>(applied));
         }
 
         /** The lines of the summary, without the {@code RESULT:} line. */
@@ -222,6 +232,15 @@ final class KnownMatchApply {
         boolean published() {
             return published;
         }
+
+        /**
+         * The applied class renames of the run — the obfuscated name to the new one —
+         * what the mapping out of the task 5.3 spells and what the split addresses the
+         * classes by; empty when nothing was renamed.
+         */
+        Map<String, String> applied() {
+            return applied;
+        }
     }
 
     private final ClassSpace space;
@@ -229,6 +248,8 @@ final class KnownMatchApply {
     private final List<String> unchanged;
     private final Path destination;
     private final Path applyReport;
+    /** The mapping out of the task 5.3; {@code null} when the run writes none. */
+    private final Path mappingOut;
     /** The composite provider of the run; {@code null} for the platform of the machine. */
     private final ExternalDeclarationProvider externals;
     private Hook hook = new Hook() {
@@ -236,11 +257,18 @@ final class KnownMatchApply {
 
     KnownMatchApply(ClassSpace space, Map<String, String> renames, List<String> unchanged,
                     Path destination, Path applyReport, ExternalDeclarationProvider externals) {
+        this(space, renames, unchanged, destination, applyReport, null, externals);
+    }
+
+    KnownMatchApply(ClassSpace space, Map<String, String> renames, List<String> unchanged,
+                    Path destination, Path applyReport, Path mappingOut,
+                    ExternalDeclarationProvider externals) {
         this.space = space;
         this.renames = renames;
         this.unchanged = unchanged;
         this.destination = destination;
         this.applyReport = applyReport;
+        this.mappingOut = mappingOut;
         this.externals = externals;
     }
 
@@ -272,7 +300,7 @@ final class KnownMatchApply {
         if (!kept.isEmpty()) {
             published = write(staged(), kept, failures, summary);
         }
-        return new Outcome(summary, failures, published);
+        return new Outcome(summary, failures, published, kept);
     }
 
     /** The sibling staging file of the destination: {@code .<name>.staging.jar} next to it. */
@@ -334,12 +362,37 @@ final class KnownMatchApply {
         if (differences.isEmpty()) {
             moveIntoPlace(staging, destination);
             summary.add("publish: " + destination);
+            writeMappingOut(kept);
             return true;
         }
         failures.addAll(differences);
         Files.deleteIfExists(staging);
         summary.add("publish: not published (post-check failures " + differences.size() + ")");
         return false;
+    }
+
+    /**
+     * The mapping out of the task 5.3: the applied class renames in the R8/ProGuard
+     * format of the standard direction {@code restored -> obfuscated:} — the names
+     * dotted, the lines sorted by the restored name, UTF-8, no header and no date, no
+     * members. Written only after the destination is published, so the mapping always
+     * matches the written jar; a run that publishes nothing (the post-check refused the
+     * destination, or nothing was applied) writes no mapping.
+     */
+    private void writeMappingOut(Map<String, String> kept) throws IOException {
+        if (mappingOut == null) {
+            return;
+        }
+        List<Map.Entry<String, String>> applied = new ArrayList<>(kept.entrySet());
+        applied.sort(Map.Entry.comparingByValue());
+        StringBuilder text = new StringBuilder();
+        for (Map.Entry<String, String> change : applied) {
+            text.append(change.getValue().replace('/', '.'))
+                    .append(" -> ")
+                    .append(change.getKey().replace('/', '.'))
+                    .append(":\n");
+        }
+        Files.writeString(mappingOut, text.toString(), StandardCharsets.UTF_8);
     }
 
     /** The oracles of a renaming over the jar read again; every found line is a failure. */

@@ -141,6 +141,14 @@ models and everything else as it was stored.
   manifest does not say it — a jar built that way, or the classes of a multi-release jar
   added with `addClasses`, without their manifest — is reported with `W-MR-MANIFEST`; the
   manifest is not rewritten.
+- **A subset of the entries.** `new EntryJarWriter(entries).write(Path)` writes exactly
+  the entries it was given, by the same contract over the subset: the entries in the
+  order given, an unchanged entry from its original bytes, a changed class file under
+  its output path, nothing partial, the publication by a move from a temporary file,
+  an empty subset written as an empty jar. The writer adds nothing and drops nothing —
+  what belongs to the output is the caller's decision; the split of the known class
+  match keeps the signatures out of its parts before the writer sees them. See
+  [Known-Class Match](07-known-class-match.md).
 
 ## Related Documentation
 
@@ -155,6 +163,7 @@ models and everything else as it was stored.
 - src/main/java/annotate4j/classfile/manipulator/space/StoredEntry.java - an entry of a source as it was stored
 - src/main/java/annotate4j/classfile/manipulator/space/ClassSpaceException.java - a source cannot become part of a space
 - src/main/java/annotate4j/classfile/manipulator/space/JarWriter.java - writes the entries of a space to a jar
+- src/main/java/annotate4j/classfile/manipulator/space/EntryJarWriter.java - writes a subset of the entries to a jar, by the contract of the jar writer
 - src/main/java/annotate4j/classfile/manipulator/space/JarWriteReport.java - what the writer found worth reporting
 - src/main/java/annotate4j/classfile/manipulator/space/OutputPaths.java - the rule a path of the output must follow so that write and read again give the same space
 - src/test/java/annotate4j/classfile/manipulator/space/ClassSpaceTest.java - TestNG test: a directory, a single class file, a model added by hand
@@ -167,6 +176,7 @@ models and everything else as it was stored.
 - src/test/java/annotate4j/classfile/manipulator/space/JarWriterSignatureTest.java - TestNG test: a signed jar that was not changed still verifies; a changed one loses the signature files and is unsigned
 - src/test/java/annotate4j/classfile/manipulator/space/JarWriterFaultTest.java - TestNG test: a model that cannot be dumped, a lost disk, a failing move, the fallback without an atomic move, writing over the source, an unusable destination
 - src/test/java/annotate4j/classfile/manipulator/space/JarWriterPreflightTest.java - TestNG test: two entries under one path, a path that would change the version of a class, a zip with one name twice
+- src/test/java/annotate4j/classfile/manipulator/space/EntryJarWriterTest.java - TestNG test: the subset, the bytes, the renamed path, the empty subset, two deterministic writes
 - src/test/java/annotate4j/classfile/tests/corpus/JarWriterCorpusTest.java - TestNG test over the corpus: every artifact written back equal to itself
 - `JarFixtures` (`annotate4j-classfile-testkit`, [source](https://github.com/esavin/annotate4j-classfile/blob/master/testkit/src/main/java/annotate4j/classfile/JarFixtures.java)) - jars for the tests, entry by entry
 - `JarComparison` (`annotate4j-classfile-testkit`, [source](https://github.com/esavin/annotate4j-classfile/blob/master/testkit/src/main/java/annotate4j/classfile/JarComparison.java)) - the independent comparison of two jars at the promised level
@@ -237,5 +247,5 @@ public class WriteJarExample {
 ```
 
 ---
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-14*
 *Areas: annotate4j.classfile.manipulator.space*

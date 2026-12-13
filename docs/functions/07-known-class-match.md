@@ -57,6 +57,21 @@ java -cp <classes> annotate4j.classfile.manipulator.handler.KnownMatch \
   plan hold before anything is applied: a failed gate renames nothing and writes
   nothing (exit 1). The apply writes its own report beside the match report and prints
   its lines into the summary (the apply pipeline below).
+- `--mapping-out <file>` — write the mapping of the applied class renames in the
+  R8/ProGuard format, the standard direction `restored -> obfuscated:` (the task 5.3).
+  The input of the truth stays `--mapping`: the two names live side by side — `--mapping`
+  is what the run reads, `--mapping-out` is what it writes. In v1 the flag is legal
+  **only together with `--rename`** — without it the command line is wrong, exit 2 —
+  and the file is written only after the destination is published, so the mapping
+  always matches the written jar (a run that publishes nothing writes no mapping).
+- `--split <directory>` — split the input into the two parts `library.jar` and
+  `rest.jar` by the executable verdicts of the run (the task 5.3). The flag demands
+  exactly one input jar, like the other apply flags, and cannot combine with
+  `--evaluate`. Without `--rename` it is legal and splits the input space under its
+  own names; with `--rename` it runs after the renamed jar is published, over the same
+  renamed space — the parts hold the renamed classes, the counters stay by the verdicts
+  of the input rows. A failed rename (the gates, or the post-check that refused the
+  destination) skips the split: exit 1, no parts.
 - the operands — the obfuscated input jars of the run.
 
 ## Exit codes
@@ -123,6 +138,68 @@ publish: <path>
 or reads `publish: not published (post-check failures n)` when the post-check refused
 the destination — then every found line is printed verbatim as `post-check: <line>`
 before the `RESULT:` line. The match TSV and its pins do not change.
+
+## The mapping out (stage 5, task 5.3)
+
+With `--mapping-out <file>` the run writes the mapping of what it applied — the file
+stands beside the published jar and is written **after** it, so a mapping always
+describes the jar it came with:
+
+- the format is the R8/ProGuard mapping, the direction of the line being
+  `restored -> obfuscated:` — the restored name first, exactly as `MappingFile.parse`
+  reads the truth of a run. The names are dotted (`com/example/Foo`), the members are
+  not spelled (v1 restores the classes only);
+- the lines are built over the **applied** class renames alone: a refused request is
+  out (it kept its obfuscated name), an already-named row is out (nothing was
+  applied), the twins of the decision D7 are in under their `prefix$$twin<N>` names;
+- the lines are sorted by the restored name, the file is UTF-8, and it holds no
+  header, no date and no comment: two runs of one command line write a byte-identical
+  file;
+- `MappingFile.parse` reads the file as an **independent consumer**: the parse keys
+  every class by the obfuscated side of its line, so `originals(obf)` holds the
+  restored name of the applied row — the pairing of `-apply.tsv` and the mapping
+  agrees row by row.
+
+## The split (stage 5, task 5.3)
+
+`--split <directory>` writes the two parts of the plan — **`library.jar`** and
+**`rest.jar`**, the names fixed — into the directory:
+
+| what | where it goes |
+|---|---|
+| a class of a row with the verdict `LIBRARY` | `library.jar`, every class file of the family |
+| its multi-release versions (`META-INF/versions/N/…`) | behind their base class: a family is never separated |
+| a class of any other verdict — `APP`, `MIXED`, `UNKNOWN`, `LIKELY_LIBRARY`, the twins | `rest.jar` |
+| every non-class entry — resources, the manifest, the directory entries | `rest.jar` |
+| the signature entries (`META-INF/*.SF`, `*.RSA`, `*.DSA`, `*.EC`) | **neither part** — unconditionally, the parts are incomplete jars |
+| a class file with no match row (a module descriptor of the input) | `rest.jar` |
+
+Both parts are written even when empty — an empty part is an empty jar. The parts are
+written by the filtered writer of the space package (`EntryJarWriter`) over the stored
+entries: the unchanged classes keep their original bytes, the renamed ones are taken
+under their new paths from the applied space, and the parts keep the order of the
+input. The parts are not self-contained — no rename oracle is applied to them — and
+their publication is the writer's own temporary-file-and-move protection.
+
+With `--rename` the split runs after the renamed jar is published, over the same
+renamed space: the classes are addressed through the applied map «new → obf», so the
+part of a class is decided by the verdict of its input row while its bytes are the
+renamed ones. Without `--rename` the split addresses the input names directly. When
+the rename phase failed — the gates blocked it, or the post-check refused the
+destination — the split is not performed and the exit is 1.
+
+The summary carries the split on two lines, after the pipeline lines:
+
+```
+split: library 14 entries / 7 classes, rest 10 entries / 3 classes
+split verdicts: library LIBRARY 7; rest UNKNOWN 2, LIKELY_LIBRARY 1
+```
+
+The first line counts the entries and the class files of the parts; the second is the
+census of the verdicts of the parts in the fixed order `LIBRARY, APP, MIXED, UNKNOWN,
+LIKELY_LIBRARY`, only the non-zero counts — the counts follow the verdicts of the
+report rows. A failed part write is printed as `split: the part … cannot be written: …`
+and fails the run (exit 1); the other part is still written.
 
 ## The report (stage 3)
 
@@ -612,4 +689,34 @@ the tables in design/07. The per-pass growth of the relational passes reads from
 `--rule passes=N` runs: `passes=1` repeats the stage 3 byte for byte, the anchors line
 of the summary spells the map size after every pass.
 
-*Last updated: 2026-12-13*
+## The end-to-end apply run of the dataset (stage 5)
+
+The full pipeline of the stage on the bench dataset — match, rename, mapping out and
+split on `obf-release.jar` in one command line; the recipe of the acceptance run of
+the task 5.5, which runs it as the bench test and as the CLI run:
+
+```bash
+java -Xmx26g -cp <manipulator classes>:<annotate4j-core jar>:<annotate4j-classfile jar> \
+    annotate4j.classfile.manipulator.handler.KnownMatch \
+    --known fresh-2026-12-12/known/lib \
+    --known-app fresh-2026-12-12/app-classes.jar \
+    --mapping fresh-2026-12-12/mapping.txt --expect-mapping \
+    --report match-report.tsv \
+    --rename out.jar --mapping-out mapping-out.txt --split split \
+    fresh-2026-12-12/obf-release.jar
+```
+
+The heap of 26 GB covers the apply phase, which holds the input space and both link
+snapshots at once; the match phase of the run dies before it (the frame of the stage
+5.1). The run of 2026-12-13 over `fresh-2026-12-12` produced, as its pipeline counters:
+`rename: requested 724, applied 599, refused 5` with the census
+`rename refused: E-ACCESS-BROKEN 5` and `rename: unchanged 120 already named` — the
+numbers the acceptance run of the task 5.5 pins. The mapping out holds the 599 applied
+renames and is read back by `MappingFile.parse`; the split writes `library.jar` and
+`rest.jar` beside the published jar, the verdicts of the report rows deciding the
+parts (the default run carries no `LIKELY_LIBRARY`, so `rest.jar` holds every
+`UNKNOWN` class and all resources, `library.jar` the `LIBRARY` classes under their
+applied names). Two runs of one command line give the same report, `-apply.tsv`,
+mapping and parts — by entries and unpacked content.
+
+*Last updated: 2026-12-14*

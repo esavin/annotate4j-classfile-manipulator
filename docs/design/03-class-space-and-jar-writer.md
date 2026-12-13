@@ -160,6 +160,32 @@ public JarWriter(ClassSpace space)
 public JarWriteReport write(Path destination) throws IOException, FieldWriteException
 ```
 
+### The filtered writer of a subset
+**File:** src/main/java/annotate4j/classfile/manipulator/space/EntryJarWriter.java
+**Purpose:** write a given list of entries to a jar — the writer of the split of the
+known class match (design 07, the task 5.3), which keeps the two parts of a jar apart
+without rebuilding the spaces (`addClass` would lose the original bytes, the paths and
+the resources).
+**Features:**
+- The same contract as the jar writer, over the subset: the entries in the order given,
+  each under its `outputPath()`, an unchanged entry from its original bytes, a changed
+  class file and a class added by hand from their models.
+- Nothing partial, the temporary file next to the destination and the move into place —
+  atomically when the file system can — are the jar writer's own mechanics, reused, not
+  copied; the same holds for the preflight of the output paths and the `W-MR-MANIFEST`
+  finding over the versioned entries of the subset.
+- The subset is written as it is given: the writer adds nothing and drops nothing. What
+  a jar holds is the caller's decision — the split keeps the signatures out of its parts
+  before the writer sees them.
+- An empty subset is a written empty jar: a part of the split exists even when no entry
+  belongs to it.
+
+**API / Interface:**
+```java
+public EntryJarWriter(List<StoredEntry> entries)
+public JarWriteReport write(Path destination) throws IOException, FieldWriteException
+```
+
 ## Design Decisions
 
 - **A layer over the model.** The model is not told about paths, sources or other classes:
@@ -212,6 +238,7 @@ public JarWriteReport write(Path destination) throws IOException, FieldWriteExce
 - src/main/java/annotate4j/classfile/manipulator/space/ClassSpaceException.java - the space refuses a source
 - src/main/java/annotate4j/classfile/manipulator/space/SourceReader.java - reads a source into entries
 - src/main/java/annotate4j/classfile/manipulator/space/JarWriter.java - writes the entries of a space to a jar
+- src/main/java/annotate4j/classfile/manipulator/space/EntryJarWriter.java - writes a subset of the entries to a jar, by the same contract
 - src/main/java/annotate4j/classfile/manipulator/space/JarWriteReport.java - what the writer found worth reporting
 - src/main/java/annotate4j/classfile/manipulator/space/ClassNames.java - the names a model declares
 - src/main/java/annotate4j/classfile/manipulator/space/MultiReleasePaths.java - the strict form of a versioned path
@@ -226,8 +253,9 @@ public JarWriteReport write(Path destination) throws IOException, FieldWriteExce
 - src/main/java/annotate4j/classfile/manipulator/space/OutputPaths.java - the rule of the output paths
 - src/main/java/annotate4j/classfile/manipulator/space/MultiReleaseManifest.java - whether the manifest of the entries makes the jar multi-release
 - src/test/java/annotate4j/classfile/manipulator/space/JarWriterPreflightTest.java - TestNG test: the paths are checked before anything is written
+- src/test/java/annotate4j/classfile/manipulator/space/EntryJarWriterTest.java - TestNG test: a subset written by the contract of the writer, the empty subset included
 - src/test/java/annotate4j/classfile/tests/corpus/JarWriterCorpusTest.java - TestNG test over the corpus: every artifact written back equal to itself
 
 ---
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-14*
 *Areas: annotate4j.classfile.manipulator.space*

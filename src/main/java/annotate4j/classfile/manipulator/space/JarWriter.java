@@ -161,7 +161,7 @@ public final class JarWriter {
      * same multi-release version. The space checks both when it attaches entries; a
      * rename through the models can change a path afterwards, so the writer checks again.
      */
-    private static void checkOutputPaths(List<StoredEntry> entries) throws ClassSpaceException {
+    static void checkOutputPaths(List<StoredEntry> entries) throws ClassSpaceException {
         Map<String, StoredEntry> firsts = new HashMap<String, StoredEntry>();
         for (StoredEntry entry : entries) {
             if (entry instanceof ClassFileEntry file) {
@@ -179,7 +179,7 @@ public final class JarWriter {
      * How many class files were changed or added by hand — the class files the signature of
      * the source, if there is one, no longer covers.
      */
-    private static int countChangedClassFiles(List<StoredEntry> entries) {
+    static int countChangedClassFiles(List<StoredEntry> entries) {
         int changed = 0;
         for (StoredEntry entry : entries) {
             if (entry instanceof ClassFileEntry file && (file.isChanged() || entry.bytes() == null)) {
@@ -193,9 +193,11 @@ public final class JarWriter {
      * Whether a path is the path of an entry of a signature, as a virtual machine sees
      * one: a direct child of {@code META-INF/} whose name — without regard to case —
      * starts with {@code SIG-} or ends with {@code .SF}, {@code .RSA}, {@code .DSA} or
-     * {@code .EC}. A file with such a name anywhere else is an ordinary file.
+     * {@code .EC}. A file with such a name anywhere else is an ordinary file. The split
+     * of the known class match asks the same predicate to keep the signatures out of
+     * its parts; the visibility is public for that caller, the rule is the writer's.
      */
-    static boolean isSignatureFile(String path) {
+    public static boolean isSignatureFile(String path) {
         String upper = path.toUpperCase(Locale.ROOT);
         if (!upper.startsWith(META_INF)) {
             return false;
@@ -209,7 +211,7 @@ public final class JarWriter {
     }
 
     /** How many class files of the output are versioned entries of a multi-release layout. */
-    private static int countVersionedClassFiles(List<StoredEntry> entries) {
+    static int countVersionedClassFiles(List<StoredEntry> entries) {
         int versioned = 0;
         for (StoredEntry entry : entries) {
             if (entry instanceof ClassFileEntry file && file.version() > 0) {
@@ -220,7 +222,7 @@ public final class JarWriter {
     }
 
     /** The bytes of the entry as they are written: the original bytes, or the dump of a changed model. */
-    private static byte[] content(StoredEntry entry) throws FieldWriteException {
+    static byte[] content(StoredEntry entry) throws FieldWriteException {
         byte[] original = entry.bytes();
         if (!(entry instanceof ClassFileEntry file) || (original != null && !file.isChanged())) {
             return original == null ? new byte[0] : original;
@@ -230,7 +232,7 @@ public final class JarWriter {
         return buffer.toByteArray();
     }
 
-    private static ZipEntry zipEntry(StoredEntry entry, byte[] content) {
+    static ZipEntry zipEntry(StoredEntry entry, byte[] content) {
         ZipEntry zipEntry = new ZipEntry(entry.outputPath());
         int method = entry.method() == ZipEntry.STORED ? ZipEntry.STORED : ZipEntry.DEFLATED;
         zipEntry.setMethod(method);
@@ -255,7 +257,7 @@ public final class JarWriter {
      * A new, empty file next to the destination, under a name of its own; created with
      * the default permissions of a new file, not with those of a private temporary file.
      */
-    private static Path temporaryFile(Path destination) throws IOException {
+    static Path temporaryFile(Path destination) throws IOException {
         Path directory = destination.getParent();
         String name = "." + destination.getFileName() + ".";
         for (int attempt = 0; attempt < 100; attempt++) {
@@ -269,7 +271,7 @@ public final class JarWriter {
         throw new IOException("no free name for the temporary file of " + destination);
     }
 
-    private static void discard(Path temporary, Throwable failure) {
+    static void discard(Path temporary, Throwable failure) {
         try {
             Files.deleteIfExists(temporary);
         } catch (IOException couldNotDelete) {

@@ -44,7 +44,9 @@ Java packages (all main packages under the `annotate4j.classfile.manipulator` ro
   `ClassSpace` (sources, nodes, entries, version stamp), `ClassNode` (one logical class
   or module per binary/module name), `ClassFileEntry` and `StoredEntry`, `SourceReader`,
   `MultiReleasePaths`, `MultiReleaseManifest`, `OutputPaths`, `ClassNames`,
-  `ClassSpaceException`, `JarWriter` and `JarWriteReport`.
+  `ClassSpaceException`, `JarWriter` and `JarWriteReport`, `EntryJarWriter` (the
+  filtered writer of a subset of the entries — the writer of the split of the
+  known-class match).
   Files: `src/main/java/annotate4j/classfile/manipulator/space/`.
 - `annotate4j.classfile.manipulator.link` — the reference linker: `Linker`, `SiteKind`,
   `SiteTable` (self-checked against the model's type graph), `InstanceWalker`,
@@ -67,7 +69,10 @@ Java packages (all main packages under the `annotate4j.classfile.manipulator` ro
   `RenameOracles` (shared with `RenameSweep`).
   Files: `src/main/java/annotate4j/classfile/manipulator/rename/`.
 - `annotate4j.classfile.manipulator.handler` — the command line tools: `RenameSweep`
-  (the acceptance sweep over jars), package-private `SweepSupport` and `ProblemKinds`,
+  (the acceptance sweep over jars), `KnownMatch` (the known-class match of stages 1–5:
+  the bases, the report, the evaluation, and the apply flags `--rename`, `--split`,
+  `--mapping-out` with the package-private pipelines `KnownMatchApply` and
+  `KnownMatchSplit`), package-private `SweepSupport` and `ProblemKinds`,
   and the older `ClassHandler`, `JarHandler` and `StubGenerator`.
   Files: `src/main/java/annotate4j/classfile/manipulator/handler/`.
 - `annotate4j.classfile.manipulator.worker` — 15 `Worker` implementations that print or
@@ -145,5 +150,5 @@ hub, and compiles and runs the Java examples of `README.md` and `docs/functions/
 > updated to `annotate4j.classfile.manipulator.*` and cross-repository references made
 > absolute or textual. Since then the map is maintained manually together with the code.
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-14*
 *Areas: annotate4j-classfile-manipulator*

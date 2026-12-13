@@ -60,7 +60,8 @@ public final class KnownMatch {
     private static final String USAGE = "usage: KnownMatch [--known <path>]... [--known-app <path>]...\n"
             + "                 [--platform <path>] [--mapping <path>] [--expect-mapping]\n"
             + "                 [--evaluate <report.tsv>] [--vendored-prefix <prefix>]...\n"
-            + "                 [--rule <string>] [--report <path>] [--rename <out.jar>] <input.jar>...\n"
+            + "                 [--rule <string>] [--report <path>] [--rename <out.jar>]\n"
+            + "                 [--mapping-out <file>] [--split <directory>] <input.jar>...\n"
             + "  --known <path>        the base of the libraries: a jar, a directory of jars or an .aar\n"
             + "  --known-app <path>    the base of the application: the same shapes\n"
             + "  --platform <path>     the platform jar the members are resolved against\n"
@@ -73,7 +74,11 @@ public final class KnownMatch {
             + "                        usePreservedNames, passes); an unknown key is an error\n"
             + "  --report <path>       the report TSV (default match-report.tsv)\n"
             + "  --rename <out.jar>    apply the verdicts: rename what the match proved and write the\n"
-            + "                        jar; needs exactly one input (the apply of the stage 5)\n";
+            + "                        jar; needs exactly one input (the apply of the stage 5)\n"
+            + "  --mapping-out <file>  write the mapping of the applied renames (restored ->\n"
+            + "                        obfuscated:); only together with --rename (the task 5.3)\n"
+            + "  --split <directory>   write the parts library.jar and rest.jar by the executable\n"
+            + "                        verdicts; needs exactly one input (the task 5.3)\n";
 
     /** The parsed command line of one run. */
     private static final class Options {
@@ -88,6 +93,10 @@ public final class KnownMatch {
         Path report = Path.of("match-report.tsv");
         /** The apply of the stage 5: non-null when {@code --rename} was given. */
         Path rename;
+        /** The mapping out of the task 5.3: non-null when {@code --mapping-out} was given. */
+        Path mappingOut;
+        /** The split of the task 5.3: non-null when {@code --split} was given. */
+        Path split;
         final List<Path> inputs = new ArrayList<>();
     }
 
@@ -114,6 +123,15 @@ public final class KnownMatch {
 
     /** Creates the handler. */
     public KnownMatch() {
+    }
+
+    /** The seam of the tests: the hook of the apply pipeline, when one is injected. */
+    private KnownMatchApply.Hook hook;
+
+    /** Gives the apply pipeline its hook; the tests inject their failures with it. */
+    KnownMatch hook(KnownMatchApply.Hook hook) {
+        this.hook = java.util.Objects.requireNonNull(hook, "hook");
+        return this;
     }
 
     /**
@@ -154,6 +172,14 @@ public final class KnownMatch {
                 throw new IllegalArgumentException("--rename cannot be combined with --evaluate:"
                         + " the evaluate mode matches nothing and applies nothing");
             }
+            if (options.split != null) {
+                throw new IllegalArgumentException("--split cannot be combined with --evaluate:"
+                        + " the evaluate mode matches nothing and splits nothing");
+            }
+            if (options.mappingOut != null) {
+                throw new IllegalArgumentException("--mapping-out cannot be combined with --evaluate:"
+                        + " the evaluate mode matches nothing and applies nothing");
+            }
             return runEvaluate(options, out);
         }
         return runMatch(options, out);
@@ -164,11 +190,21 @@ public final class KnownMatch {
         if (options.inputs.isEmpty()) {
             throw new IllegalArgumentException("no <input.jar> given");
         }
-        if (options.rename != null && options.inputs.size() != 1) {
+        boolean applyFlags = options.rename != null || options.split != null
+                || options.mappingOut != null;
+        if (applyFlags && options.inputs.size() != 1) {
             // the preflight of the apply (the reading 10 of the stage file): the flags of
-            // the application rename one input jar, so more than one makes no sense
-            throw new IllegalArgumentException("--rename needs exactly one input jar, "
+            // the application --rename, --split and --mapping-out work over one input jar,
+            // so more than one makes no sense
+            throw new IllegalArgumentException("the apply flags need exactly one input jar, "
                     + options.inputs.size() + " given");
+        }
+        if (options.mappingOut != null && options.rename == null) {
+            // the reading of the stage file, marked for the owner and resolved by it:
+            // --mapping is the input of the truth, the output is --mapping-out, and in
+            // v1 the mapping is written only together with the renamed jar
+            throw new IllegalArgumentException("--mapping-out needs --rename: the mapping is"
+                    + " written only with the jar of the applied renames");
         }
         if (options.expectMapping && options.mapping == null) {
             throw new IllegalArgumentException("--expect-mapping needs --mapping");
@@ -181,6 +217,8 @@ public final class KnownMatch {
         // the whole jar at once, and the memory of the match must not stand in their way
         Matched matched = match(options, summary);
         int failures = matched.gateFailures();
+        boolean renamed = false;
+        KnownMatchApply.Outcome applyOutcome = null;
         if (options.rename != null) {
             if (failures > 0) {
                 // the reading of the stage file: the hard gates of the plan hold before
@@ -192,19 +230,44 @@ public final class KnownMatch {
                 ExternalDeclarationProvider externals = options.platform == null
                         ? null : new CompositeExternalDeclarationProvider(options.platform);
                 KnownMatchApply apply = new KnownMatchApply(matched.inputSpace(), requests.renames(),
-                        requests.unchanged(), options.rename, applyReportOf(options.report), externals);
-                KnownMatchApply.Outcome outcome = apply.run();
-                for (String line : outcome.summary()) {
+                        requests.unchanged(), options.rename, applyReportOf(options.report),
+                        options.mappingOut, externals);
+                if (hook != null) {
+                    apply.hook(hook);
+                }
+                applyOutcome = apply.run();
+                for (String line : applyOutcome.summary()) {
                     summary.append(line).append('\n');
                 }
                 // the failures of the post-check are published verbatim: the strict
                 // criterion never waives a difference silently - the numbers go to the
                 // summary and the owner decides
-                for (String line : outcome.failures()) {
+                for (String line : applyOutcome.failures()) {
                     summary.append("post-check: ").append(line).append('\n');
                 }
-                failures += outcome.failures().size();
+                failures += applyOutcome.failures().size();
+                renamed = applyOutcome.failures().isEmpty();
             }
+        }
+        if (options.split != null && (options.rename == null || renamed)) {
+            // the reading 3 of the stage file: the split runs after the rename, over the
+            // same (renamed) space, the classes addressed through the applied map
+            // «new → obf» to the verdicts of the input rows; a failed apply never splits
+            Map<String, String> newToObf = new TreeMap<>();
+            if (applyOutcome != null) {
+                for (Map.Entry<String, String> applied : applyOutcome.applied().entrySet()) {
+                    newToObf.put(applied.getValue(), applied.getKey());
+                }
+            }
+            KnownMatchSplit.Outcome split = KnownMatchSplit.split(matched.inputSpace(),
+                    matched.result(), newToObf, options.split);
+            for (String line : split.summary()) {
+                summary.append(line).append('\n');
+            }
+            for (String line : split.failures()) {
+                summary.append("split: ").append(line).append('\n');
+            }
+            failures += split.failures().size();
         }
         summary.append(MatchReport.resultLine(failures)).append('\n');
         out.print(summary);
@@ -250,7 +313,7 @@ public final class KnownMatch {
             }
             summary.append("input ").append(path).append(": ").append(models.size())
                     .append(" classes\n");
-            if (options.rename != null) {
+            if (options.rename != null || options.split != null || options.mappingOut != null) {
                 inputSpace = space;
             }
         }
@@ -415,6 +478,8 @@ public final class KnownMatch {
                 case "--mapping" -> options.mapping = pathOf(args, ++i, option);
                 case "--report" -> options.report = pathOf(args, ++i, option);
                 case "--rename" -> options.rename = pathOf(args, ++i, option);
+                case "--mapping-out" -> options.mappingOut = pathOf(args, ++i, option);
+                case "--split" -> options.split = pathOf(args, ++i, option);
                 case "--evaluate" -> options.evaluate = pathOf(args, ++i, option);
                 case "--vendored-prefix" -> options.vendoredPrefixes.add(valueOf(args, ++i, option));
                 case "--rule" -> options.rule = valueOf(args, ++i, option);
