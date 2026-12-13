@@ -77,10 +77,16 @@ With `--rename <out.jar>` the run applies its own verdicts through `Renamer`:
   first element of `names()`. The rows without a name — contributor, merged,
   verdict-only, `M-TAKEN`, `LIKELY_LIBRARY` — give no request; a class that already
   carries its awarded name (a pass 0 anchor of an unrenamed jar) is reported as
-  already named. What the rename mechanism refuses (for example a renaming that
-  breaks a package-private use from a class the run does not rename) is left as it is
-  and reported with the codes of `Renamer` — a refused request is **not** a failure of
-  the run;
+  already named. The twins of the decision D7 join since the task 5.2: renamed
+  although nothing is proven about their primary, each under the common prefix of the
+  alternatives of its group and the suffix `$$twin<N>` — `N` by the sorted order of
+  the obf names of the group, from 1; the true candidate never becomes the name of a
+  twin, not even when the classes and the alternatives are equal in number. An empty
+  common prefix (the alternatives of different top packages) falls back to the prefix
+  `twin`, so the name reads `twin$$twin<N>`. What the rename mechanism refuses (for
+  example a renaming that breaks a package-private use from a class the run does not
+  rename, or a twin name the jar already holds) is left as it is and reported with the
+  codes of `Renamer` — a refused request is **not** a failure of the run;
 - the jar is written into a sibling staging file `.<name>.staging.jar` of the
   destination and read again; the destination is replaced only when the post-check is
   green — the oracles of `RenameOracles` over the re-read jar with the same platform
@@ -94,9 +100,10 @@ The apply report stands beside the match report: `<name>-apply.tsv` (UTF-8, sort
 `obf`), the header `obf	action	new	code`, one row per request:
 
 ```
-obf            action    new                 code
+obf            action    new                   code
 a/Greeter      RENAMED   lib/greeter/Greeter
-a/Hidden       KEPT                          E-ACCESS-BROKEN
+a/Hidden       KEPT                            E-ACCESS-BROKEN
+a/Twin1        RENAMED   lib/twin/Te$$twin1
 lib/extra/Kept KEPT      lib/extra/Kept
 ```
 

@@ -110,8 +110,12 @@ final class KnownMatchApply {
      * of {@code names()} — without a filter by verdict, so an APP verdict with a name
      * from the application base asks as well as a LIBRARY one. A row whose awarded name
      * is its own name (a pass 0 anchor of a class that was never obfuscated) is already
-     * named. Contributor rows, merged rows, verdicts without a name and the twins (the
-     * task 5.2 adds them) give no request.
+     * named. Contributor rows, merged rows and verdicts without a name give no request.
+     * The twins of the decision D7 (the task 5.2) are renamed although their primary
+     * decision is UNKNOWN — the decision D7 says «всегда» — and get the honest name:
+     * the common prefix of the alternatives of the group and the suffix {@code
+     * $$twin<N>}, the true name never handed out, not even when the number of the
+     * classes equals the number of the alternatives.
      *
      * @param result the outcome of the matcher
      * @return the requests, the renames sorted by the binary name
@@ -119,20 +123,76 @@ final class KnownMatchApply {
     static Requests requests(MatchResult result) {
         Map<String, String> renames = new TreeMap<>();
         List<String> unchanged = new ArrayList<>();
+        Map<Integer, List<MatchResult.ClassMatch>> twins = new TreeMap<>();
         for (MatchResult.ClassMatch match : result.classes().values()) {
-            if (match.twinGroup() != 0 || match.names().isEmpty()
+            if (match.twinGroup() > 0) {
+                twins.computeIfAbsent(match.twinGroup(), group -> new ArrayList<>()).add(match);
+                continue;
+            }
+            if (match.names().isEmpty()
                     || match.primaryDecision() != MatchResult.PrimaryDecision.PRIMARY) {
                 continue;
             }
-            String name = match.names().get(0);
-            if (name.equals(match.obf())) {
-                unchanged.add(match.obf());
-            } else {
-                renames.put(match.obf(), name);
+            named(renames, unchanged, match.obf(), match.names().get(0));
+        }
+        for (List<MatchResult.ClassMatch> group : twins.values()) {
+            // N follows the sorted order of the obf names of the group, from 1: the
+            // classes of the result are iterated in that order already, the sort pins it
+            List<String> members = new ArrayList<>();
+            for (MatchResult.ClassMatch match : group) {
+                members.add(match.obf());
+            }
+            java.util.Collections.sort(members);
+            for (int i = 0; i < members.size(); i++) {
+                named(renames, unchanged, members.get(i), twinName(group.get(0).alternatives(), i + 1));
             }
         }
         return new Requests(java.util.Collections.unmodifiableMap(renames),
                 List.copyOf(unchanged));
+    }
+
+    /** Notes one request: a name that changes nothing is an already-named class. */
+    private static void named(Map<String, String> renames, List<String> unchanged, String obf, String name) {
+        if (name.equals(obf)) {
+            unchanged.add(obf);
+        } else {
+            renames.put(obf, name);
+        }
+    }
+
+    /**
+     * The honest name of a twin (the decision D7, the task 5.2): the character-wise
+     * longest common prefix of the alternatives of the group and the suffix {@code
+     * $$twin<N>}. A true candidate is never handed out as the name, not even when the
+     * number of the classes equals the number of the alternatives — the prefix stays a
+     * prefix and the suffix marks the guess. An empty prefix — the alternatives of
+     * different top packages — falls back to the prefix {@code twin} (the reading 4 of
+     * the stage file), so the name is {@code twin$$twin<N>}.
+     *
+     * @param alternatives the alternatives of the band of the group
+     * @param n            the number of the member in the sorted order of the group, from 1
+     * @return the new binary name
+     */
+    static String twinName(List<String> alternatives, int n) {
+        String prefix = commonPrefix(alternatives);
+        return (prefix.isEmpty() ? "twin" : prefix) + "$$twin" + n;
+    }
+
+    /** The character-wise longest common prefix of the strings; empty for no strings. */
+    private static String commonPrefix(List<String> strings) {
+        if (strings.isEmpty()) {
+            return "";
+        }
+        String prefix = strings.get(0);
+        for (String string : strings) {
+            while (!string.startsWith(prefix)) {
+                prefix = prefix.substring(0, prefix.length() - 1);
+                if (prefix.isEmpty()) {
+                    return "";
+                }
+            }
+        }
+        return prefix;
     }
 
     /** What one run of the pipeline produced: the summary lines and the post-check failures. */

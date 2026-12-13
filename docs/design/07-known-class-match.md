@@ -1565,4 +1565,36 @@ difference silently: the numbers are published and the owner decides. Two runs o
 command line write byte-identical apply reports and jars equal by entries and unpacked
 content (the reading 8 and the criterion 6.3).
 
+### The twins (the decision D7, the task 5.2)
+
+The twin groups are formed by the matcher (`markTwins`, before the uniqueness — the
+names inside a group are already taken away, the code is `M-NAME-AMBIGUOUS`, the
+alternatives stay in the report). The apply gives every member the honest name of D7:
+the **common prefix of the alternatives of the group** — the character-wise longest
+common prefix — and the suffix `$$twin<N>`, where `N` is the number of the member in
+the sorted order of the obf names of the group, from 1. The true name is never handed
+out, **not even when the number of the classes equals the number of the alternatives**:
+to pair them up would be a guess, and a guessed name in a decompiler misleads more
+than the honest `$$twin` (D7) — the prefix stays a prefix, the suffix marks the guess.
+A twin is renamed although its `primaryDecision()` is `UNKNOWN` — D7 says «всегда» —;
+the anchor and the ordinary primary classes of the same run rename as usual, and the
+twin requests go into the same `Renamer` set and into the same discard as every other
+request: a twin name that is taken in the input (a class the jar already holds under
+`prefix$$twin<N>`) refuses that member alone with the code of `Renamer`, its group
+member renames.
+
+The prefix is a **prefix**: alternatives of one band usually share the package, so the
+prefix is non-empty; when it is empty (the alternatives of different top packages), it
+falls back to the word `twin` and the name is `twin$$twin<N>` (the reading 4 of the
+stage file: «пустой страхует fallback `twin`»). With a single alternative the prefix
+is that alternative itself, still only as a prefix. The reading fixed here by the test
+`theTwinNameIsTheCommonPrefixAndTheSuffix`: `lib/pa/Dup` + `lib/pb/Dup` →
+`lib/p$$twin<N>`, `aaa/Same` + `bbb/Same` → `twin$$twin<N>`, one alternative
+`lib/pair/Pair` → `lib/pair/Pair$$twin<N>`.
+
+The stage 5.1 run had pinned the twin-free requests as the border of the task; the
+task 5.2 consciously re-takes that pin — the twins join the requests — and the
+`new` cell of the apply report spells `prefix$$twin<N>` for them, never the true
+candidate (pinned over the jar, the apply report and, in the task 5.3, the mapping).
+
 *Last updated: 2026-12-13*

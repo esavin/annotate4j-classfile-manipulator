@@ -227,6 +227,8 @@ public class KnownMatchApplyTest {
     private static Path accessInput;
     private static Path relInput;
     private static Path waveInput;
+    /** The sources of the relational input, kept for the variants of the fixture. */
+    private static Map<String, String> relInputSources;
 
     @BeforeClass
     public void buildTheFixtures() throws Exception {
@@ -287,6 +289,7 @@ public class KnownMatchApplyTest {
                 """);
         relInput.put("lib/extra/Kept.java", KEPT);
         relInput.put("a/KeptUser.java", derived("a", "KeptUser", "lib.extra.Kept", "kept-mark"));
+        relInputSources = relInput;
         this.relInput = jarOf(ClassFileFixtures.compileDirectory(relInput, "--release", "8"), "rel-input.jar");
 
         Map<String, String> waveLib = new LinkedHashMap<>();
@@ -455,7 +458,7 @@ public class KnownMatchApplyTest {
                 "a/Clean\tRENAMED\tlib/clean/Clean\t"), lines.toString());
     }
 
-    public void contributorMergedAndTwinRowsGiveNoRequests() throws Exception {
+    public void twinRowsJoinTheRequestsSinceTheTaskFiveTwo() throws Exception {
         Path work = Files.createTempDirectory("known-match-apply");
         Path out = work.resolve("out.jar");
         Path report = work.resolve("match-report.tsv");
@@ -466,11 +469,12 @@ public class KnownMatchApplyTest {
                 new PrintStream(sink, true, StandardCharsets.UTF_8));
         String summary = sink.toString(StandardCharsets.UTF_8);
         Assert.assertEquals(exitCode, 0, summary);
-        // the full rows are HubLike, Impl2, Peer2 and KeptUser; the twins Pair1/Pair2,
-        // the taken Holder and the kept anchor give no rename (the kept anchor is a
-        // request that changes nothing, and is reported as such)
-        Assert.assertTrue(summary.contains("rename: requested 5, applied 4, refused 0"),
-                "the twins and the taken row give no requests: " + summary);
+        // the full rows are HubLike, Impl2, Peer2 and KeptUser; the twins Pair1/Pair2
+        // join them since the task 5.2 (the conscious re-take of the stage 5.1 border:
+        // the 5.1 run pinned the twin-free requests and the task 5.2 turned them on),
+        // the taken Holder gives none, the kept anchor is already named
+        Assert.assertTrue(summary.contains("rename: requested 7, applied 6, refused 0"),
+                "the twins join the requests: " + summary);
         Assert.assertTrue(summary.contains("rename: unchanged 1 already named"),
                 "the kept anchor is spelled as unchanged: " + summary);
         List<String> lines = Files.readAllLines(applyReportOf(report), StandardCharsets.UTF_8);
@@ -479,8 +483,99 @@ public class KnownMatchApplyTest {
                 "a/HubLike\tRENAMED\tlib/hub/Hub\t",
                 "a/Impl2\tRENAMED\tlib/impl/Impl\t",
                 "a/KeptUser\tRENAMED\tlib/extra/KeptUser\t",
+                "a/Pair1\tRENAMED\tlib/pair/Pair$$twin1\t",
+                "a/Pair2\tRENAMED\tlib/pair/Pair$$twin2\t",
                 "a/Peer2\tRENAMED\tlib/peer/Peer\t",
                 "lib/extra/Kept\tKEPT\tlib/extra/Kept\t"), lines.toString());
+    }
+
+    // ------------------------------------------------------------------ twins (5.2)
+
+    public void twinGroupsAreRenamedToThePrefixAndTheTwinSuffix() throws Exception {
+        Path work = Files.createTempDirectory("known-match-apply");
+        Path out = work.resolve("out.jar");
+        Path report = work.resolve("match-report.tsv");
+        ByteArrayOutputStream sink = new ByteArrayOutputStream();
+        int exitCode = new KnownMatch().run(new String[]{
+                "--known", hubBase.toString(), "--report", report.toString(),
+                "--rename", out.toString(), relInput.toString()},
+                new PrintStream(sink, true, StandardCharsets.UTF_8));
+        String summary = sink.toString(StandardCharsets.UTF_8);
+        Assert.assertEquals(exitCode, 0, summary);
+        // the twin group of the fixture: a/Pair1 and a/Pair2, one band of alternatives
+        // (lib/pair/Pair), the names the matcher took away (M-NAME-AMBIGUOUS). The task
+        // 5.2 (D7: «всегда») renames them despite the UNKNOWN primary: the common
+        // prefix of the alternatives and the suffix $$twin<N>, N by the sorted obf
+        Assert.assertTrue(summary.contains("twins: 2 classes in 1 group"),
+                "the fixture holds the twin group: " + summary);
+        Assert.assertTrue(summary.contains("rename: requested 7, applied 6, refused 0"),
+                "the twins join the requests: " + summary);
+        Assert.assertTrue(summary.contains("rename: unchanged 1 already named"), summary);
+        Map<String, byte[]> written = unpacked(out);
+        Assert.assertTrue(written.containsKey("lib/pair/Pair$$twin1.class"), written.keySet().toString());
+        Assert.assertTrue(written.containsKey("lib/pair/Pair$$twin2.class"), written.keySet().toString());
+        Assert.assertFalse(written.containsKey("lib/pair/Pair.class"),
+                "the true (guessed) candidate never becomes a name of a twin: " + written.keySet());
+        // the alternatives stay in the match report (the names cell of the verdict rows)
+        List<String> match = Files.readAllLines(report, StandardCharsets.UTF_8);
+        Assert.assertTrue(match.contains("a/Pair1\tLIBRARY\tverdict\tlib/pair/Pair\t\t\t"
+                        + "M-NAME-AMBIGUOUS 1,00/1,00/3/1\t"),
+                "the band of the twins stays in the report: " + match);
+        List<String> lines = Files.readAllLines(applyReportOf(report), StandardCharsets.UTF_8);
+        Assert.assertEquals(lines, List.of(
+                "obf\taction\tnew\tcode",
+                "a/HubLike\tRENAMED\tlib/hub/Hub\t",
+                "a/Impl2\tRENAMED\tlib/impl/Impl\t",
+                "a/KeptUser\tRENAMED\tlib/extra/KeptUser\t",
+                "a/Pair1\tRENAMED\tlib/pair/Pair$$twin1\t",
+                "a/Pair2\tRENAMED\tlib/pair/Pair$$twin2\t",
+                "a/Peer2\tRENAMED\tlib/peer/Peer\t",
+                "lib/extra/Kept\tKEPT\tlib/extra/Kept\t"), lines.toString());
+    }
+
+    public void aTwinRequestParticipatesInTheDiscard() throws Exception {
+        Path work = Files.createTempDirectory("known-match-apply");
+        Path out = work.resolve("out.jar");
+        Path report = work.resolve("match-report.tsv");
+        // the input holds a class under the name the first twin would take: the twin
+        // request is refused on the common grounds, its group member is renamed
+        Map<String, String> sources = new LinkedHashMap<>(relInputSources);
+        sources.put("lib/pair/Pair$$twin1.java", "package lib.pair;\n\npublic class Pair$$twin1 {\n}\n");
+        Path input = jarOf(ClassFileFixtures.compileDirectory(sources, "--release", "8"),
+                "rel-input-taken.jar");
+        ByteArrayOutputStream sink = new ByteArrayOutputStream();
+        int exitCode = new KnownMatch().run(new String[]{
+                "--known", hubBase.toString(), "--report", report.toString(),
+                "--rename", out.toString(), input.toString()},
+                new PrintStream(sink, true, StandardCharsets.UTF_8));
+        String summary = sink.toString(StandardCharsets.UTF_8);
+        Assert.assertEquals(exitCode, 0, "a refused twin is no failure of the run: " + summary);
+        Assert.assertTrue(summary.contains("rename: requested 7, applied 5, refused 1"),
+                "the taken twin name refuses the first member only: " + summary);
+        Assert.assertTrue(summary.contains("E-NAME-TAKEN"), summary);
+        Map<String, byte[]> written = unpacked(out);
+        Assert.assertTrue(written.containsKey("lib/pair/Pair$$twin1.class"), written.keySet().toString());
+        Assert.assertTrue(written.containsKey("lib/pair/Pair$$twin2.class"), written.keySet().toString());
+        List<String> lines = Files.readAllLines(applyReportOf(report), StandardCharsets.UTF_8);
+        Assert.assertTrue(lines.contains("a/Pair1\tKEPT\t\tE-NAME-TAKEN"), lines.toString());
+        Assert.assertTrue(lines.contains("a/Pair2\tRENAMED\tlib/pair/Pair$$twin2\t"), lines.toString());
+    }
+
+    public void theTwinNameIsTheCommonPrefixAndTheSuffix() {
+        // the LCP of the alternatives of the group, character-wise; the fallback of the
+        // stage reading 4 guards an empty prefix with the word twin
+        Assert.assertEquals(KnownMatchApply.twinName(List.of("lib/pa/Dup", "lib/pb/Dup"), 1),
+                "lib/p$$twin1");
+        Assert.assertEquals(KnownMatchApply.twinName(List.of("lib/pa/Dup", "lib/pb/Dup"), 12),
+                "lib/p$$twin12");
+        Assert.assertEquals(KnownMatchApply.twinName(List.of("lib/pair/Pair"), 1),
+                "lib/pair/Pair$$twin1",
+                "one alternative: the prefix is the alternative itself");
+        Assert.assertEquals(KnownMatchApply.twinName(List.of("aaa/Same", "bbb/Same"), 2),
+                "twin$$twin2",
+                "an empty LCP falls back to the prefix twin: twin$$twin2");
+        Assert.assertEquals(KnownMatchApply.twinName(List.of(), 3), "twin$$twin3",
+                "no alternatives: the same fallback");
     }
 
     public void aContributorRowGivesNoRequestAtOnePass() throws Exception {
