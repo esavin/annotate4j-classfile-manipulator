@@ -197,3 +197,96 @@ jobs:
             annotate4j-classfile-manipulator/sweep-members.log
             annotate4j-classfile-manipulator/sweep-families.log
             annotate4j-classfile-manipulator/sweep-failures/
+
+  # The R8 fixtures of the known-class match (classfile-known-class-match-plan.md,
+  # stage 7, task 7.1): the ordinary suite of the verify job together with the profile
+  # r8-fixtures, whose fixture tests obfuscate their jars with the pinned R8
+  # (com.android.tools:r8:9.6.0-alpha09, resolved from https://maven.google.com — a
+  # network step; the comment of the pom.xml profile describes the prefetch for
+  # offline runs). One JDK 25, as rename-sweep: the r8-fixtures runs are verified on
+  # JDK 25 (the acceptances of the stages 5-6 of the plan), and a matrix would double
+  # the time of the job for no measured gain. Without -Dbench.dataset the bench tests
+  # of the dataset skip themselves and without -Ddex2jar.home R8Dex2JarTest skips —
+  # both with an explicit reason, the normal shape of a CI run. No -Dtest list: the
+  # profile itself adds the src/test/java-r8 suite. The limit is the one of
+  # rename-sweep; the measured offline equivalent of the run takes minutes.
+  known-match-r8:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # the corpus compiles the 51.0 sources with the javac of a JDK 17 (--release 7)
+      JDK17_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+    steps:
+      - name: Checkout annotate4j-core
+        uses: actions/checkout@v6
+        with:
+          repository: esavin/annotate4j-core
+          path: annotate4j-core
+
+      - name: Checkout annotate4j-classfile
+        uses: actions/checkout@v6
+        with:
+          repository: esavin/annotate4j-classfile
+          path: annotate4j-classfile
+
+      - name: Checkout annotate4j-classfile-manipulator
+        uses: actions/checkout@v6
+        with:
+          repository: esavin/annotate4j-classfile-manipulator
+          path: annotate4j-classfile-manipulator
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # JDK 17 is installed next to the job JDK for the 51.0 sources of the corpus:
+      # mvn -B verify -Pr8-fixtures runs the ordinary corpus tests too
+      - name: Install JDK 17
+        run: sudo apt-get update && sudo apt-get install -y openjdk-17-jdk-headless
+
+      - name: Install annotate4j-core
+        working-directory: annotate4j-core
+        run: mvn -B install
+
+      - name: Install annotate4j-classfile (without tests)
+        working-directory: annotate4j-classfile
+        run: mvn -B compile jar:jar install:install
+
+      - name: Install annotate4j-classfile-testkit
+        working-directory: annotate4j-classfile
+        run: mvn -f testkit/pom.xml -B install
+
+      # the tool is built with release 21: the checks of the java.lang.classfile API
+      # of JDK 24+ belong to the test profile alone, never to the tool
+      - name: The main code imports no java.lang.classfile
+        working-directory: annotate4j-classfile-manipulator
+        run: "! grep -rn 'java\\.lang\\.classfile' src/main/java"
+
+      # the architectural rule of the match package, the mirror of the FORBIDDEN
+      # pattern of MatchArchitectureTest: the matcher reads code[] raw and the pool
+      # model, so its fingerprints stay comparable with a walk of the bytes. The guard
+      # checks the imports inside the match package only — link/FileSites.java imports
+      # the operation model lawfully (the roles of Utf8 of the renaming plans)
+      - name: The match package imports no annotate4j.classfile.structure.operation
+        working-directory: annotate4j-classfile-manipulator
+        run: "! grep -rnE '^[[:space:]]*import[[:space:]]+(static[[:space:]]+)?annotate4j\\.classfile\\.structure\\.operation\\b' src/main/java/annotate4j/classfile/manipulator/match"
+
+      # the profile adds src/test/java-r8 and the pinned R8: the acceptance and
+      # survival fixtures of the known-class match run beside the ordinary suite —
+      # FingerprintSurvivalTest, the three KnownMatch acceptance suites, R8FixturesTest,
+      # NamingOrderFixtureTest (self-sufficient, its own 60 classes)
+      - name: Build and test annotate4j-classfile-manipulator with the R8 fixtures
+        working-directory: annotate4j-classfile-manipulator
+        run: mvn -B verify -Pr8-fixtures
+
+      - name: The surefire reports of a failing run
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: known-match-r8-failures
+          if-no-files-found: ignore
+          path: |
+            annotate4j-classfile-manipulator/target/surefire-reports/

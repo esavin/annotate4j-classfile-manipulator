@@ -259,9 +259,10 @@ the manipulator needs.
 
 ### Continuous integration
 **File:** .github/workflows/build.yml
-**Purpose:** run the manipulator suite against the sibling model on the JDK matrix, and
-run the acceptance sweep of the renaming over the whole corpus as a separate job that
-does not extend the time of a normal build.
+**Purpose:** run the manipulator suite against the sibling model on the JDK matrix, run
+the acceptance sweep of the renaming over the whole corpus as a separate job that does
+not extend the time of a normal build, and run the R8 fixtures of the known-class match
+as a third job on every push and pull request.
 **Features:**
 - The job `verify` runs `mvn -B verify` on JDK 21 and on JDK 25; JDK 17 is installed
   next to the matrix JDK for the 51.0 sources, and its home is given in `JDK17_HOME`.
@@ -295,6 +296,26 @@ does not extend the time of a normal build.
     `java.lang.classfile`;
   - on failure the job uploads the three sweep logs, the summaries and the written jars
     of the failing runs; the measured green run of the job fixes the limits.
+- The job `known-match-r8` (the stage 7 of the known-class-match plan) runs
+  `mvn -B verify -Pr8-fixtures` on one JDK 25 (with JDK 17 and `JDK17_HOME` for the 51.0
+  corpus sources of the ordinary suite; `timeout-minutes: 120`, as `rename-sweep`). The
+  profile adds `src/test/java-r8` and the pinned R8
+  `com.android.tools:r8:9.6.0-alpha09`, resolved from `https://maven.google.com` (a
+  network step of CI; the prefetch for offline runs is described in the comment of
+  `pom.xml`), so the acceptance and survival fixtures of the known-class match
+  (`FingerprintSurvivalTest`, `KnownMatchAcceptanceTest`,
+  `KnownMatchApplyAcceptanceTest`, `KnownMatchSplitAcceptanceTest`, `R8FixturesTest`
+  and the self-sufficient `NamingOrderFixtureTest`) run beside the ordinary suite —
+  no `-Dtest` list, the profile itself brings the suite in. Two guard steps keep the
+  package boundaries before the run: the tool stays free of the JDK 24+ API
+  (`The main code imports no java.lang.classfile`), and the match package imports no
+  operation model (`The match package imports no
+  annotate4j.classfile.structure.operation` — the mirror of the `FORBIDDEN` pattern of
+  `MatchArchitectureTest`, limited to the match package because `FileSites` imports the
+  operation model lawfully). Without `-Dbench.dataset` the bench tests of the dataset
+  skip themselves and without `-Ddex2jar.home` `R8Dex2JarTest` skips — both with an
+  explicit reason, the normal shape of a CI run; on failure the job uploads the
+  surefire reports.
 
 ## Design Decisions
 
@@ -349,8 +370,8 @@ does not extend the time of a normal build.
 
 ### The build
 - pom.xml - the test-scoped `annotate4j-classfile-testkit` dependency, the seven explicit corpus jars, surefire `parallel=classes` / `threadCount=4` and the `jdk24-differential` profile
-- .github/workflows/build.yml - the CI jobs `verify` and `rename-sweep`
+- .github/workflows/build.yml - the CI jobs `verify`, `rename-sweep` and `known-match-r8`
 
 ---
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-14*
 *Areas: annotate4j-classfile-manipulator*
