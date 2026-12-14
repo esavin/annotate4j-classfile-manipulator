@@ -1845,7 +1845,7 @@ The cost: base read 21.9 s (104 jars + the application base, 142 390 methods wit
 code), index 0.36 s, match 7.4–7.7 s, wall ≈ 31 s per run, peak resident 1.25–1.33 GiB
 at `-Xmx8g`. The run is cheap enough to iterate.
 
-### The reading for the owner (the decision is not taken here)
+### The reading for the owner
 
 - The channel sees real provenance the class-level matcher does not: the DIRECT rows
   name the merged donors of the pools (`SubstituteLoggerFactory`, `TransferParameters`,
@@ -1863,6 +1863,21 @@ at `-Xmx8g`. The run is cheap enough to iterate.
 - The optional sub-spike of the DEX line-position channel was **not performed** (the
   time-box of the spike went to the primary channel and its variants; the inputs stand
   in the dataset, `dex-release/classes.dex`, no obstacle — the channel stays open).
+
+### The decision of the owner (the acceptance 6.5, 2026-12-14)
+
+The channel is **not included** in the executable verdicts — it stays report-only.
+The grounds: (a) the plan gates the inclusion of a mechanism on **≥ 2 applications**
+and one is available (the accepted deviation of the stage) — nothing of the stage 6
+may go the executable way; (b) the wide variant (+54 `LIBRARY` = +1.6 p.p., 3 flips
+of 0.47% on the weak `AMBIGUOUS` regions of 12–17 events) is not enough against the
+goal of +190 classes up to the 25% fullness, and the strict one (+9, 0 flips) is
+marginal; (c) the candidate stage is weak (recall@5 of 10–13% on the big pools), the
+signal carries the alignment; (d) the unexplored DEX line-position channel may
+strengthen the candidate stage — an open channel for a re-evaluation when a second
+application appears. Nothing of the stage 6 enters the matching: the bench pins
+(the false `LIBRARY` at exactly 1, the recall 641±35) are not moved by any mechanism
+of the stage.
 
 *Last updated: 2026-12-14*
 
