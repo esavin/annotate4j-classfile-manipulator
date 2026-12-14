@@ -1746,4 +1746,122 @@ holds the input space, the renamed copy and both link snapshots at once (the
 must not live in the background shells of the agent — a detached `setsid` process with
 a completion marker survives the session.
 
+## Spike: the method-region provenance (6.4)
+
+The research spike of the stage 6, task 6.4a: the provenance of the code of the
+unresolved classes — merged and inlined ones — explained region by region. The spike
+lives wholly in the test tree (`RegionProvenanceSpike` of the bench/spike group beside
+its two tests) and touches nothing of the matcher: no verdict, no anchor, no name, no
+rename, no split — the boundary is pinned by `RegionSpikeBoundaryTest` (a region match
+of the spike gives a `DIRECT` row of the spike report while the default match run over
+the same fixture is byte-identical before and after the spike). The verdicts
+`DIRECT`/`INLINED`/`AMBIGUOUS` (with the two service states `PARTIAL`/`NONE` of the
+report) are report-only; the numbers below are taken, not assigned — the protocol
+constants were fixed before the first measured run and stand in the source.
+
+### The protocol
+
+- **The unit** is one <em>input region × donor segment</em> pair, never "a method maps
+  to one donor". A region is a strict-channel segment of a method of a pool class; a
+  donor segment is the same shape over the methods of the base variants.
+- **Events.** One normalized 64-bit event per instruction — the normalization of the
+  prototype `MatchSpikeC` in its dex2jar-tolerant form (the `ldc` forms merged, the
+  branches by the opcode alone, the slots dropped, `self`/`other` for the internal
+  owners, the constants and the external member names kept). One reading the prototype
+  did not take: the universe of the normalization is **shared between the sides** — a
+  class is `other` when it is known to either side — so an input reference to a library
+  class spelled by name and the donor reference to the same class spelled internally
+  normalize alike. A switch contributes no event: it is a boundary.
+- **Segments (dispatcher-aware, catch-filtered).** A body is cut at the switch
+  instructions (92% of switch methods diverge through dex2jar — the measured ceiling of
+  the research 4.5) and at the exception-table boundaries (83% of catch methods
+  diverge). A segment touching a try range or a handler is *catchy*; catchy segments
+  and segments of undecodable bodies stay out of the primary channel on both sides and
+  are counted (the measured cost of the filter is below). Segments under 10 events stay
+  out too. The cut points measured on the dataset: the donor side left out 7 239 catchy
+  and 87 938 small segments of 158 577 cut; the input side left out 3 534 catchy and
+  6 649 small, and indexed 8 347 regions of 569 988 events.
+- **k-grams and the index.** k=3 inside one segment; an inverted index over the donor
+  segments (grams in more than 1024 segments are not indexed; a gram weighs
+  `ln(Nseg/df)`); the candidate accumulation takes grams of df ≤ 256 only. The postings
+  pack a 43-bit gram prefix and a 21-bit segment id — a documented truncation whose
+  collision space over the 3.0M distinct grams of the base is a fraction of one pair.
+- **The local alignment.** The matching k-grams of a candidate pair give the anchors;
+  the patience line selects the longest chain of anchors with increasing positions on
+  both sides (skips admitted — the converter and the inliner insert and drop events);
+  the chain answers with `fwd` (the share of the region events it covers) and `rev`
+  (the share of the segment events). A pair is evidence at `rev ≥ 0.60` and
+  `fwd ≥ 0.30`; the region candidates are the top 40 segments by gram weight.
+- **The verdicts (report-only).** `AMBIGUOUS` when a donor class of another name stands
+  within 0.15 of the best pair (both at least 0.60); else `DIRECT` at the double-high
+  gate (fwd and rev ≥ 0.85); else `INLINED` when the union of the accepted pairs covers
+  ≥ 0.85 of the region; else `PARTIAL`; else `NONE`. In the region rows of the report
+  the `fwd`/`rev` cells belong to the pair the global assignment gave the region, while
+  the verdict stands on the best pair of the region — the two can differ.
+- **The global non-overlapping coverage.** Per class the evidence pairs sort by covered
+  segment events; the greedy accepts a pair when the region, the donor method (the
+  method key across the variants) and the donor segment are all unused — one donor
+  method explains at most one region, the contributions of a class never double-book a
+  region. The class coverage counts **region-side** covered events (an early draft
+  counted the donor side, which inflates a big donor segment over a smaller region —
+  the published run counts the region side).
+- **The would-be verdict (report-only).** The executable rule of the plan line 396:
+  `APP` when an application donor stands among the assigned pairs; else `LIBRARY` when
+  the library donors cover ≥ 0.85 of the class region events; else `MIXED` at ≥ 0.20;
+  else `NONE`.
+
+### The measured run (the full pools, 2026-12-14)
+
+`RegionProvenanceSpike` over `fresh-2026-12-12`, the pools of the stage 5 baseline
+report (`match-report.tsv` of the safe default): MIXED 54, M-STRUCTURE 1161,
+M-RECALL 996, and beside them M-WEAK-EVIDENCE 370; the truth v2 of the dataset. Two
+runs of one command line write byte-identical tables (the report files; the timing
+line goes to the stdout of the run only). The full tables live in the stage 6 report;
+the summary:
+
+| metric | MIXED 54 | M-STRUCTURE 1161 | M-RECALL 996 | M-WEAK-EVIDENCE 370 |
+|---|---:|---:|---:|---:|
+| candidate recall@1 | 13.0% | 3.2% | 4.2% | 0.3% |
+| candidate recall@3 | 29.6% | 6.5% | 8.3% | 0.3% |
+| candidate recall@5 | 37.0% | 10.1% | 13.5% | 0.3% |
+| mean class coverage | 0.092 | 0.085 | 0.120 | 0.004 |
+| would-be LIBRARY gains (library truth) | 1 | 10 | 43 | 0 |
+| would-be LIBRARY flips (application truth) | 0 | 0 | 3 | 0 |
+| would-be APP additions (application truth) | 2 | 10 | 17 | 0 |
+| would-be APP on library truth | 0 | 10 | 5 | 0 |
+
+The regions: 8 347 strict-channel regions, verdicts DIRECT 103, INLINED 49, AMBIGUOUS
+562, PARTIAL 651, NONE 6 981 — AMBIGUOUS dominates the explained regions (the
+boilerplate of `equals`/`hashCode`/small constructors matches many donors at the same
+similarity). The assigned region→donor pairs: 1 359, of which 331 (24.4%) carry a
+donor among the contributors of the truth (the truth names the owners of inlined
+members at the class granularity — the published boundary of the check).
+
+The strict variant of the decision material: count toward the would-be verdicts only
+the assignments of the DIRECT/INLINED regions — 9 LIBRARY gains, **0 flips**, 2 APP
+additions, 0 wrong-kind APP.
+
+The cost: base read 21.9 s (104 jars + the application base, 142 390 methods with
+code), index 0.36 s, match 7.4–7.7 s, wall ≈ 31 s per run, peak resident 1.25–1.33 GiB
+at `-Xmx8g`. The run is cheap enough to iterate.
+
+### The reading for the owner (the decision is not taken here)
+
+- The channel sees real provenance the class-level matcher does not: the DIRECT rows
+  name the merged donors of the pools (`SubstituteLoggerFactory`, `TransferParameters`,
+  `EnumEntriesList`) at a 24.4% pair precision, and the strict variant is clean —
+  9 LIBRARY gains with 0 flips.
+- The wide variant (every assignment counts) would add 54 LIBRARY verdicts on library
+  truth — against 3 flips (0.47% of the 637 application-truth classes of the CLI truth;
+  the baseline carries 1 false) and 15 would-be APP verdicts on library truth, a wrong
+  direction the hard gates of the plan do not count today.
+- The candidate stage (the gram shares alone) is weak — recall@5 of 10–13% on the two
+  big pools — while the alignment stage carries the signal; the recall@K column is the
+  lower bound of what the channel sees, not its ceiling.
+- M-WEAK-EVIDENCE is structurally out of reach: 370 classes hold 8 strict-channel
+  regions in total — there is nothing to align.
+- The optional sub-spike of the DEX line-position channel was **not performed** (the
+  time-box of the spike went to the primary channel and its variants; the inputs stand
+  in the dataset, `dex-release/classes.dex`, no obstacle — the channel stays open).
+
 *Last updated: 2026-12-14*
