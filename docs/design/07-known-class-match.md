@@ -1865,3 +1865,164 @@ at `-Xmx8g`. The run is cheap enough to iterate.
   in the dataset, `dex-release/classes.dex`, no obstacle — the channel stays open).
 
 *Last updated: 2026-12-14*
+
+## The class naming of R8 (task 6.2, R1–R3)
+
+The research of the class naming order: what the R8 sources say (R1), whether the
+measured naming-order law holds across R8 versions (R2), how consistent the order is
+between the anchors of the matcher (R3), and whether the anchor-interval priority may
+be built (R4 — not built). The spike lives wholly in the test tree beside the 6.4 one:
+`NamingOrderSpike` (the dataset reading: mapping, output jar, match report, the
+matcher's own anchors) with `NamingOrderSpikeTest` (bench group, the light run, form
+and byte-identity), and `NamingOrderR8Runner` with `NamingOrderFixtureTest` under the
+`r8-fixtures` profile (the R2 version matrix over the fixture shape; the runner
+carries its own synthetic sources of 60 renamable classes and leaves the fixed list
+of `R8Fixtures.sources()` and the stage 1 fixture tests untouched). The matcher
+package and `handler/KnownMatch` are not changed; the spike writes only into its own
+output directory (`--out`).
+
+### R1: the algorithm in the sources (revisions pinned)
+
+The public repository is `https://r8.googlesource.com/r8`. The tag of the dataset
+compiler **`9.5.29` exists** (annotated tag `f1d02c086438eeb5e8399d4596198a2825a1a074`,
+peeled to the commit `5a601911729a8d0aad8c41580cabed9126d0afc9` "Version 9.5.29").
+**A tag `9.6.0-alpha09` does not exist in the public repository** (verified by
+`git ls-remote` — no ref matches `9.6` beyond the release branch `refs/heads/9.6`); the
+closest public revision of the fixture pin is the commit `713d683b` "Version
+9.6.0-alpha09" on that release branch (424 commits behind its head
+`37a1cd77f902e1eb4b4bf3ac58a381bbfe9b87a8`). The three files the naming lives in —
+`ClassNameMinifier`, `Minifier` (both of the package `com.android.tools.r8.naming`)
+and `SymbolGenerationUtils` (the package `com.android.tools.r8.utils`) — are
+**byte-identical between the tag `9.5.29` and the commit `713d683b`**, so one reading
+covers both revisions.
+
+The algorithm, as the sources spell it:
+
+- **Entry.** `Minifier.run` builds the `MinificationClassNamingStrategy` (or the L8
+  variant under library desugaring) and `new ClassNameMinifier(appView, strategy,
+  appView.appInfo().classesWithDeterministicOrder())`, then `computeRenaming`.
+- **The iteration order.** `DexApplication.classesWithDeterministicOrder()` sorts the
+  program classes by their `DexType` natural order; the visitor
+  (`CompareToVisitorWithSyntheticEquivalence.visitDexType`) compares the descriptors
+  lexicographically. **Repackaging runs before the minifier** (`R8.java`:
+  `Repackaging.run` at line 803, `new Minifier(...)` at 879), so the sorted
+  descriptors are the repackaged ones: with the package obfuscation of the bench
+  everything lands in one package and the order inside it is the order of the simple
+  names — with the inner names `Outer$…` sorting **before** their outer, because `$`
+  (0x24) sorts before the `;` (0x3B) that closes an outer descriptor. The measured
+  "families walk together, the parent after the descendants" is this sort, not a
+  family mechanism: in the default path there is none.
+- **The reserve pass.** The classpath types (including pruned ones), the kept classes
+  (`reservedDescriptor`) and the missing classes are registered as used — the used
+  set is **global and case-insensitive** (`StringUtils.toLowerCase`).
+- **The counter is per namespace.** `ClassNameMinifier.Namespace` holds
+  `dictionaryIndex` and `nameIndex` (starting at 1); a namespace is one (repackaged)
+  package (`getStateForClass`) or, when `keepInnerClassStructure()` is on (the
+  `Signature` or `InnerClasses` attribute kept — `InternalOptions.keepInnerClassStructure()`),
+  one renamed outer class (`getStateForOuterClass` renames the outer **first**, when
+  the first inner of it appears; the dataset of the bench keeps the attributes, yet
+  only one renamed inner of 2716 carries the `$` shape — the live contexts of the
+  InnerClasses attributes do not survive the shrink for the rest).
+- **The dictionary.** `-classobfuscationdictionary` entries are consumed first, in
+  order, per namespace (`nextString`); generated names skip the dictionary entries
+  and `RESERVED_NAMES` ({boolean, byte, char, double, float, int, long, short, void,
+  it, by, do, if}) — **every skip burns a counter value** — and the Android `R`
+  names; the collision loop repeats while `isUsed`. The bench carries an empty
+  dictionary.
+- **The generator.** `SymbolGenerationUtils.numberToIdentifier(nameIndex,
+  DONT_USE_MIXED_CASE)`: a bijective numeration over `IDENTIFIER_CHARACTERS` =
+  `0123456789a…zA…Z` with the casing off — the position 0 (printed **first**,
+  little-endian) cycles base-26 `a…z` (the letters, offset +10), the following
+  positions cycle base-36 `0123456789a…z` digits first. So 1→`a` … 26→`z`,
+  27→`a0`, 28→`b0` … 52→`z0`, 53→`a1` … 962→`zz`, 963→`a00` …
+- **The dangling pass.** After the class pass, `renameDanglingTypes` renames pruned
+  types still spelled in signatures through the default namespace — the names of this
+  pass continue the counter **after** every class-pass name (measured: the one
+  dangling rename of the dataset, `_COROUTINE._BOUNDARY` → `u23`, holds the maximum
+  counter value 3843 and is absent from the output jar).
+
+**"62, not 36" explained.** The naive expectation — 36 groups, one per senior digit —
+fails twice. First, the junior digit cycles **26** values, so the senior digit
+advances every 26 consumed counter values, not 36. Second, the observed "groups" are
+the runs of the last character along a sorted order, and every exclusion fragments
+them: the kept and synthesized classes sit inside the counter without being counted,
+the dangling types and the reserved words burn values invisibly, and the families and
+the simple-name ties reorder the sorted sequence against the counter. The measured
+numbers stand beside the recorded evidence: 68 runs along the bare simple-name order
+(664 along the full original name — the fragmentation regime of the recorded 737 on
+`14b76d5` and 62 on `e18c5a7`; the old builds keep their recorded numbers as
+evidence, the exact old sort key was not preserved).
+
+**The model of the 2026-12-11 research — confirmed with three refinements:** the
+junior digit prints first (little-endian); the families are the descriptor sort (the
+default path has no explicit family logic, and in the inner-attribute path the parent
+renames *before* the children); the same-name ties of different packages resolve
+through the repackaging numeric suffixes — the 50 mismatches of the simulation below
+are exactly these ties.
+
+### R2: the version matrix (`NamingOrderFixtureTest`)
+
+The fixture shape: 60 renamable synthetic classes (48 probes with two inner classes
+every eighth, plus the kept `Main`), RENAME_ONLY, the pinned R8 of the profile; both
+artifacts offline. The dataset cell reads `fresh-2026-12-12` (compiler 9.5.29 from
+the `mapping.txt` header; 3969 classes of the input, 2716 renamed clean + 1 dangling
++ 1126 synthesized-renamed + 128 kept + 673 removed).
+
+| Сборка | Версия R8 | Доля имён в порядке простого имени | Цепочек (старший разряд) | R1-симуляция по порядку дескрипторов |
+|---|---|---|---|---|
+| фикстуры (60 классов) | `9.6.0-alpha09` | 58/58 = **100%** | 43 runs | 60/60 exact, monotone |
+| фикстуры (60 классов) | `9.6.1` | 58/58 = **100%** | 43 runs | 60/60 exact, monotone |
+| датасет `fresh-2026-12-12` | `9.5.29` | 2418/2713 = **89.1%** (295 инверсий) | 68 runs (664 по полному имени) | 3789/3839 exact (98.7%), monotone, 50 расхождений = связи имён |
+| старая сборка `14b76d5` | `9.5.29` | не пересчитывается: mapping утрачен | записанные 737 (`14b76d5`) / 62 (`e18c5a7`) — evidence | — |
+
+**The law is confirmed on both fixture versions** (every name follows the
+simple-name order, the counter simulation is exact and monotone) **and on the
+dataset** at 89.1% along the bare simple-name order — while the descriptor-order
+simulation, the true iteration order of R1, is **monotone with 98.7% exact hits**: all
+295 inversions of the simple-name reading are the family shape (`Outer$Inner` sorts
+before `Outer`) and the same-name ties — the model explains every deviation it
+predicts. The second version of R8 confirms the law (the gate item of the line 551).
+
+### R3: the anchor pairs and the interval oracle (`NamingOrderSpike`)
+
+The anchors are the exact `MatchResult.anchors()` of the safe-default matcher over
+the dataset — **704** (the stage 5 baseline; the heavy run of the spike reproduces
+the number): 120 kept classes and 584 classes with proven names, of which 501 sit on
+renamed classes with decodable counter names — the other proven names spell originals
+the mapping does not list (the merged-away originals). The pairs are the anchors adjacent by counter
+value; a pair is
+value-consistent when every clean renamed class whose counter value lies strictly
+between the anchors carries a simple name strictly between the anchors' simple names.
+The oracle narrows the base dictionary (17 552 variants, 16 757 distinct simple
+names) to the simple names strictly between the anchors around an undecided
+single-source class and checks the truth source inside. Two heavy runs write
+byte-identical tables.
+
+| Метрика | `fresh-2026-12-12` (9.5.29,matcher-якоря 704) | записано за `14b76d5` (evidence) |
+|---|---|---|
+| Пары якорей с чистыми классами между | 362 | 453 |
+| Непротиворечивые пары | **277 = 76.5%** | 208 = 45.9% |
+| Оракул «истина в интервале якорей» | **1025 из 1184 = 86.6%** | 142 из 356 = 39.9% |
+| Медианное окно кандидатов | 51 из 17 552 (сужение ×344) | 9 из 17 496 (×1944) |
+
+The fresh build is roughly twice as consistent as the old one — but **the R4
+threshold of the plan (≥ 95%) is not reached**: 76.5% over the exact matcher anchors
+(75.0% over the proven-name rows of the baseline report, 79.4% over the strongest
+scored subset — every variant stands far below the line).
+
+### The decision on R4 (task 6.2d — not performed)
+
+R1 described the algorithm and the model was confirmed; R2 confirmed the law on the
+second version of R8; **R3 measured 76.5% of value-consistent anchor pairs — below
+the 95% the plan demands for the self-check** — so the priority mechanism is not
+built: the candidates are not narrowed, no flag of `MatchOptions` appears, the
+off-run equals the baseline by construction. The gates of the line 551 stay unmet in
+their checkable part (the false-rate and the recall gain were never measured — the
+mechanism they gate does not exist), and the direction the measured numbers give —
+the oracle narrows ×344 for 86.6% of the undecided single-source classes — is a
+candidate-prioritization signal, not the proof the plan's self-check demands. The
+research closes report-only: the counter model of R1 explains every name of the
+dataset except the ties, the law holds across the versions, but the order between
+two anchors is not predictable enough to gate a verdict on.
+
+*Last updated: 2026-12-14*
