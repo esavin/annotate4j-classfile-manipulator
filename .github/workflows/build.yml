@@ -145,15 +145,22 @@ jobs:
         working-directory: annotate4j-classfile-manipulator
         run: "! grep -rn 'java\\.lang\\.classfile' src/main/java"
 
-      # exactly the seven test-scoped artifacts of the corpus, and nothing else: no
-      # transitive dependency, no TestNG, no annotate4j-core; the sweeps count the jars
-      # of the directory and refuse a run over another number than seven
+      # exactly the seven test-scoped artifacts of the corpus, named explicitly and kept
+      # synchronous with the PINNED TEST CORPUS block of pom.xml and with the seven names
+      # of CorpusFixturesTest: no transitive dependency, no TestNG, no annotate4j-core.
+      # The listing must equal the seven expected jars — the step falls on any other
+      # composition — and the sweeps count the jars of the directory and refuse a run
+      # over another number than seven
       - name: Collect the seven corpus artifacts
         working-directory: annotate4j-classfile-manipulator
         run: |
           mvn -B -q dependency:copy-dependencies -DincludeScope=test -DexcludeTransitive=true \
-            -DexcludeGroupIds=org.testng,annotate4j -DoutputDirectory=$PWD/corpus-jars
+            -DincludeArtifactIds=lucene-core,guava,jsr305,commons-lang3,kotlin-stdlib,jackson-core,snakeyaml \
+            -DoutputDirectory=$PWD/corpus-jars
           ls corpus-jars
+          printf '%s\n' commons-lang3-3.4.jar guava-r07.jar jackson-core-2.18.3.jar \
+            jsr305-3.0.2.jar kotlin-stdlib-1.0.7.jar lucene-core-2.9.4.jar snakeyaml-2.3.jar \
+            | diff -u - <(ls corpus-jars)
 
       - name: RenameSweep classes --adapt-strings over the corpus
         working-directory: annotate4j-classfile-manipulator

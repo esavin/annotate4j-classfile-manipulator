@@ -281,8 +281,17 @@ as a third job on every push and pull request.
     JDK 24+ API;
   - the seven test-scoped artifacts are collected into `corpus-jars` with
     `dependency:copy-dependencies` (`-DincludeScope=test -DexcludeTransitive=true
-    -DexcludeGroupIds=org.testng,annotate4j`), so the source operand names exactly the
-    seven jars — and `--expect-jars 7` makes the tool itself refuse any other number;
+    -DincludeArtifactIds=lucene-core,guava,jsr305,commons-lang3,kotlin-stdlib,jackson-core,snakeyaml`
+    — the explicit include-list of the seven pinned names, no group filter), and the
+    step asks `ls corpus-jars` to equal the seven expected files (`lucene-core-2.9.4.jar`,
+    `guava-r07.jar`, `jsr305-3.0.2.jar`, `commons-lang3-3.4.jar`,
+    `kotlin-stdlib-1.0.7.jar`, `jackson-core-2.18.3.jar`, `snakeyaml-2.3.jar`) — it falls
+    on any other composition, so the source operand names exactly the seven jars, and
+    `--expect-jars 7` makes the tool itself refuse any other number. The chain of the
+    guarantees closes end to end: the pins of `pom.xml` declare the seven versions,
+    `Corpus.artifacts()` of the testkit names the same seven,
+    `CorpusFixturesTest.testTheCorpusNamesItsSevenArtifacts` pins the equality, the CI
+    step collects by the explicit include-list and checks the listing;
   - the three modes run one after another over that directory:
     `RenameSweep classes --adapt-strings`, `RenameSweep members --adapt-strings` and
     `RenameSweep families --adapt-strings`, each with `-Xss16m -Xmx4g`, with
