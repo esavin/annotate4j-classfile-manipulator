@@ -33,12 +33,19 @@
 ## Stack / language conventions
 - **Language:** Java (sources under `src/main/java`, tests under `src/test/java`,
   renaming program sources under `src/test/resources/rename`, the tests of the optional
-  `jdk24-differential` profile under `src/test/java-jdk24`; `.java` files).
+  `jdk24-differential` profile under `src/test/java-jdk24`, the R8 fixture sources and
+  suites of the known-class match under `src/test/java-r8`; `.java` files).
 - **Build:** Maven (`pom.xml`), jar `annotate4j:annotate4j-classfile-manipulator:1.0`;
   tests use TestNG `7.9.0` and `maven-surefire-plugin` `3.2.5` (`parallel=classes`,
   `threadCount=4`). Code under `src/main/java` and `src/test/java` compiles with
   `--release 21`; an API of JDK 24+ (`java.lang.classfile`) belongs to the
   `jdk24-differential` profile (`src/test/java-jdk24`, `<testRelease>24</testRelease>`).
+  The optional profiles `r8-fixtures` and `dex2jar` add `src/test/java-r8`
+  (build-helper-maven-plugin) and the pinned R8 test dependency
+  `com.android.tools:r8` (`r8.version` `9.6.0-alpha09` by default, `-Dr8.version=`
+  switches to the second pinned version; resolved only inside the profiles from the
+  Google Maven repository — the prefetch for offline runs is described in the comment
+  of `pom.xml`).
 - **What the library is:** the class file manipulation layer over
   `annotate4j-classfile` — a class space over jars, directories and single class files
   with an entry-preserving jar writer, a reference linker, a constant pool editor, a
@@ -55,16 +62,25 @@
   - `annotate4j.classfile.manipulator.pool` — `PoolEditor`;
   - `annotate4j.classfile.manipulator.rename` — `Renamer`, `EditPlan`, `FilePlan`,
     `Rehearsal`, `RenameOracles`, `RenameOptions`, `RenameReport`, `RenameProblem`;
-  - `annotate4j.classfile.manipulator.handler` — `RenameSweep`, `SweepSupport`,
-    `ProblemKinds`, `ClassHandler`, `JarHandler`, `StubGenerator`;
+  - `annotate4j.classfile.manipulator.match` — `Fingerprinter`, `Fingerprint`,
+    `KnownIndex`, `PlatformNames`, `MatchIndexes`, `AnchorResolver`, `ClassRelations`,
+    `Matcher`, `ContributorRules`, `MatchOptions`, `MatchReport`, `MatchProblem`,
+    `MatchResult`, `MatchTruth`, `MatchEvaluation`, `MappingFile` (the match package
+    imports no `annotate4j.classfile.structure.operation` — `MatchArchitectureTest`
+    and a guard step of the CI job `known-match-r8` keep the rule);
+  - `annotate4j.classfile.manipulator.handler` — `RenameSweep`, `KnownMatch` (with the
+    package-private pipelines `KnownMatchApply` and `KnownMatchSplit`),
+    `SweepSupport`, `ProblemKinds`, `ClassHandler`, `JarHandler`, `StubGenerator`;
   - `annotate4j.classfile.manipulator.worker` — the 15 `Worker` classes that print or
     extract parts of the model.
   Tests of the manipulator packages mirror them under
   `src/test/java/annotate4j/classfile/manipulator/`; the corpus tests of the manipulator
   live in `src/test/java/annotate4j/classfile/tests/corpus/` (with `CorpusSpaces`,
   `LinkerSpaces` and `SiteOracle`), the program test in
-  `src/test/java/annotate4j/classfile/tests/rename/`, and the differential test of the
-  renamed corpus in `src/test/java-jdk24/annotate4j/classfile/tests/corpus/`.
+  `src/test/java/annotate4j/classfile/tests/rename/`, the differential test of the
+  renamed corpus in `src/test/java-jdk24/annotate4j/classfile/tests/corpus/`, and the
+  R8 fixture suites of the known-class match in
+  `src/test/java-r8/annotate4j/classfile/manipulator/match/`.
   No package is shared with the main jars of `annotate4j-core` or `annotate4j-classfile`.
 - **Authoritative rules:** none beyond this file; the repo has a `README.md` and the
   documentation map in `docs/`.
@@ -113,7 +129,8 @@ Documents are tagged `*Areas: ...*` by **package / subsystem**. The tags of this
 - `annotate4j.classfile.manipulator.link` — the reference linker;
 - `annotate4j.classfile.manipulator.pool` — the constant pool editor;
 - `annotate4j.classfile.manipulator.rename` — the renaming mechanism;
-- `annotate4j.classfile.manipulator.handler` — `RenameSweep` and the older handlers;
+- `annotate4j.classfile.manipulator.match` — the known-class match;
+- `annotate4j.classfile.manipulator.handler` — `RenameSweep`, `KnownMatch` and the older handlers;
 - `annotate4j.classfile.manipulator.worker` — the model printing/extraction workers;
 - `annotate4j.classfile.utils`, `annotate4j.classfile.validation` — model packages used
   directly by a documented manipulator layer (for example the descriptor/signature
@@ -136,5 +153,5 @@ Examples: `*Areas: annotate4j.classfile.manipulator.space*`,
   `docs/design/02-test-corpus.md`).
 
 ---
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-14*
 *Areas: annotate4j-classfile-manipulator*

@@ -26,15 +26,34 @@ project of `annotate4j-classfile`) and the seven test-scoped Maven Central corpu
 None of the sibling artifacts is published to a remote Maven repository: the CI workflow
 `.github/workflows/build.yml` checks out `annotate4j-core` and `annotate4j-classfile` as
 sibling directories and installs `core` → `classfile` (`compile jar:jar install:install`)
-→ `testkit` (`install`) before `mvn -B verify` here.
+→ `testkit` (`install`) before `mvn -B verify` here. The job `verify` runs the plain
+suite on the JDK 21/25 matrix, and the job `known-match-r8` runs the same `mvn -B
+verify` with the `r8-fixtures` profile on JDK 25 — the R8 fixtures of the known-class
+match behind the two package-boundary guards (`src/main/java` imports no
+`java.lang.classfile`; the match package imports no
+`annotate4j.classfile.structure.operation`); the third job, the `rename-sweep`
+acceptance run over the whole corpus, is described in
+[Test Corpus](./design/02-test-corpus.md).
 
 Tests live under `src/test/java` (corpus manipulation tests and helpers in
 `annotate4j.classfile.tests.corpus`, the renaming program test in
 `annotate4j.classfile.tests.rename` with resources in `src/test/resources/rename`, and
-`AccessFlagPrintingTest` in `annotate4j.classfile.tests`). The differential test of the
+`AccessFlagPrintingTest` in `annotate4j.classfile.tests`); the match tests, the bench
+suites and the stage-6 spikes (`RegionProvenanceSpike`, `NamingOrderSpike`) mirror the
+match package under `src/test/java/annotate4j/classfile/manipulator/match/`, among them
+the package-boundary guard `MatchArchitectureTest`. The differential test of the
 renamed corpus (`JdkClassFileDifferentialTest` and `RenamedCorpus`) lives under
 `src/test/java-jdk24` and compiles only in the optional `jdk24-differential` profile on
-JDK 24+. The shared corpus itself — seven Maven Central jars, committed fixtures,
+JDK 24+. The R8 fixtures of the known-class match — `R8Fixtures` (the generator that
+obfuscates built sources with the pinned R8), the acceptance and survival suites
+(`KnownMatchAcceptanceTest`, `KnownMatchApplyAcceptanceTest`,
+`KnownMatchSplitAcceptanceTest`, `FingerprintSurvivalTest`), `R8FixturesTest`, the
+self-sufficient `NamingOrderFixtureTest` with `NamingOrderR8Runner`, and
+`R8Dex2JarTest` — live under `src/test/java-r8` and compile only in the optional
+profiles `r8-fixtures` and `dex2jar`: the pinned R8 `com.android.tools:r8` resolves
+from `https://maven.google.com`, and without `-Dbench.dataset` (the bench tests of the
+dataset) or `-Ddex2jar.home` (the dex-converter test) the tests skip themselves with an
+explicit reason. The shared corpus itself — seven Maven Central jars, committed fixtures,
 runtime compilation and synthesized files — is shared with the model through
 `annotate4j-classfile-testkit` and described in [Test Corpus](./design/02-test-corpus.md).
 
@@ -79,6 +98,16 @@ Java packages (all main packages under the `annotate4j.classfile.manipulator` ro
   extract parts of a loaded model (`PrintMethodSignatureWorker`, `CollectMethodsWorker`,
   `ClassAccessFlagWorker`, `OpcodeWorker`, ...), used by the older handlers.
   Files: `src/main/java/annotate4j/classfile/manipulator/worker/`.
+- `annotate4j.classfile.manipulator.match` — the known-class match: `Fingerprinter` and
+  `Fingerprint` (the structural facts and the local tokens `S`/`N`/`C`/`F`/`D`/`V` of
+  one class), `KnownIndex` (the known bases of libraries and application read without a
+  `ClassSpace`), `PlatformNames` (the platform methods no renaming may break),
+  `MatchIndexes`, `AnchorResolver` and `ClassRelations` (the relational read of the
+  input), `Matcher` (the local and relational passes over `ContributorRules`),
+  `MatchOptions`, `MatchReport`, `MatchProblem`, `MatchResult`, `MatchTruth`,
+  `MatchEvaluation` (the metrics against the truth) and `MappingFile` (the reader of
+  the R8 mapping 2.x format).
+  Files: `src/main/java/annotate4j/classfile/manipulator/match/`.
 
 Model classes used from `annotate4j-classfile` (`ClassFileDescriptor`, `ClassFile`,
 `EntrySizeSupportLoader`, `EntrySizeDumpBuilder`, `OperationList`, `ValidationContext`,

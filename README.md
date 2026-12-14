@@ -5,7 +5,7 @@ reference linker, a constant pool editor, a renaming mechanism and the `RenameSw
 acceptance tool, built over the object model of `annotate4j-classfile`.
 
 - **Artifact:** `annotate4j:annotate4j-classfile-manipulator:1.0` (Maven jar, Java 21)
-- **Packages:** `annotate4j.classfile.manipulator.{space,link,pool,rename,worker,handler}`
+- **Packages:** `annotate4j.classfile.manipulator.{space,link,pool,rename,worker,handler,match}`
 - **Documentation map:** [docs/README.md](docs/README.md)
 
 The model itself — one annotated object model for class file versions 48.0–69.0 and
@@ -35,11 +35,19 @@ is shared between the two jars.
   override/selection families and record components consistently over the whole set, or
   refuses with a coded report. See [Renaming](docs/functions/06-renaming.md).
 - **`annotate4j.classfile.manipulator.handler`** — the command line tools: `RenameSweep`
-  (the acceptance sweep over jars) and the older `ClassHandler`, `JarHandler` and
-  `StubGenerator`.
+  (the acceptance sweep over jars), `KnownMatch` (the known-class match, below) and the
+  older `ClassHandler`, `JarHandler` and `StubGenerator`.
 - **`annotate4j.classfile.manipulator.worker`** — the 15 `Worker` classes that print or
   extract signatures, flags, methods, opcodes and strings from the model (used by the
   older handlers).
+- **`annotate4j.classfile.manipulator.match`** — the known-class match: `Fingerprinter`
+  and `Fingerprint` (the structural facts and the local tokens of a class),
+  `KnownIndex` (the known bases read without a `ClassSpace`), `PlatformNames`,
+  `MatchIndexes`, `AnchorResolver`, `ClassRelations`, `Matcher` (the local and
+  relational passes over `ContributorRules`), `MatchOptions`, `MatchReport`,
+  `MatchProblem`, `MatchResult`, `MatchTruth`, `MatchEvaluation` and `MappingFile`
+  (the reader of the R8 mapping format). See
+  [Known-Class Match](docs/functions/07-known-class-match.md).
 
 ## Dependencies and local build order
 
@@ -76,7 +84,8 @@ mvn -B verify
 
 Whenever you change `annotate4j-classfile`, reinstall its jar (steps 2–3) and re-run
 `mvn -B verify` here so the manipulator is tested against the new model jar. The CI jobs
-`verify` and `rename-sweep` of `.github/workflows/build.yml` run this same bootstrap.
+`verify`, `rename-sweep` and `known-match-r8` of `.github/workflows/build.yml` run this
+same bootstrap.
 
 ## The class space and renaming
 
@@ -417,11 +426,23 @@ it stays a runnable contract of the apply flags. The thresholds behind the verdi
 which rows carry a name, what `full` means, what the wave adds — are documented in
 [Known-Class Match](docs/functions/07-known-class-match.md).
 
+The fixtures behind the matcher are R8-obfuscated: the profile `r8-fixtures` of
+`pom.xml` obfuscates built fixture sources with the pinned R8
+(`com.android.tools:r8:9.6.0-alpha09`, resolved from `https://maven.google.com` — the
+first run downloads it, and a prefetch into the local repository makes later runs
+offline; `-Dr8.version=` switches to the second pinned version) and adds the test tree
+`src/test/java-r8`. The CI job `known-match-r8` of `.github/workflows/build.yml` runs
+the ordinary suite together with that profile behind the two package-boundary guards on
+every push and pull request. The bench dataset, the truth model and the measured
+shares of the matcher are described in
+[Known-Class Match — Bench, Truth and Evaluation](docs/design/07-known-class-match.md).
+
 ## Building and testing
 
-After the four-step install order above, `mvn -B verify` runs the 294 tests of the
-manipulator (the space, linker, pool editor, renaming and `RenameSweep` suites, the
-corpus manipulation tests over `annotate4j-classfile-testkit`, and `DocumentationTest`)
+After the four-step install order above, `mvn -B verify` runs the manipulator test
+suite (the space, linker, pool editor, renaming and `RenameSweep` suites, the match
+tests of the known-class match, the corpus manipulation tests over
+`annotate4j-classfile-testkit`, and `DocumentationTest`)
 with the test classes running concurrently (surefire `parallel=classes`, 4 threads —
 `threadCount=4` in `pom.xml`). A JDK 17 next to the default one provides `--release 7`
 (51.0), and JDK 25 compiles `--release 22` … `25` and the preview sources.
@@ -436,7 +457,9 @@ mvn test -Djdk24-differential -Dtest=JdkClassFileDifferentialTest
 ```
 
 Run the next normal build with `clean` afterwards so release-24 test classes do not
-linger in `target/test-classes`.
+linger in `target/test-classes`. The optional profiles `r8-fixtures` and `dex2jar` add
+the R8 fixture suite of the known-class match (`mvn -B verify -Pr8-fixtures`; the
+prefetch of the pinned R8 for offline runs is described in the comment of `pom.xml`).
 
 ## Documentation
 
@@ -445,7 +468,8 @@ The project documentation map lives in [docs/](docs/README.md):
 - [Class Space and Jar Writing](docs/functions/04-class-space-and-jar-writing.md) — load jars, directories and class files into one space and write them back
 - [Rename Sweep](docs/functions/05-rename-sweep.md) — the command line acceptance run over jars
 - [Renaming](docs/functions/06-renaming.md) — classes, packages, members, families and record components, with the report codes and limits
-- Technical design documents — in [docs/design/](docs/design/): [Test Corpus](docs/design/02-test-corpus.md), [Class Space and Jar Writer](docs/design/03-class-space-and-jar-writer.md), [Reference Linker](docs/design/04-reference-linker.md), [Pool Editor](docs/design/05-pool-editor.md) and [Renaming](docs/design/06-renaming.md)
+- [Known-Class Match](docs/functions/07-known-class-match.md) — the `KnownMatch` command line: the known bases, the report TSV, the `RESULT:` summary and the apply flags
+- Technical design documents — in [docs/design/](docs/design/): [Test Corpus](docs/design/02-test-corpus.md), [Class Space and Jar Writer](docs/design/03-class-space-and-jar-writer.md), [Reference Linker](docs/design/04-reference-linker.md), [Pool Editor](docs/design/05-pool-editor.md), [Renaming](docs/design/06-renaming.md) and [Known-Class Match — Bench, Truth and Evaluation](docs/design/07-known-class-match.md)
 
 The documentation is maintained together with the code: if your change adds or alters a
 capability, update the docs in the same commit — see
