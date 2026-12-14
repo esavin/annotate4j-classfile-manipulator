@@ -689,6 +689,40 @@ the tables in design/07. The per-pass growth of the relational passes reads from
 `--rule passes=N` runs: `passes=1` repeats the stage 3 byte for byte, the anchors line
 of the summary spells the map size after every pass.
 
+## The acceptance runs of the stage 5 (task 5.5)
+
+The acceptance of the apply stage stands behind three build runs and one real CLI run
+(the command of the section above). The owner's reading, taken on 2026-12-14: the
+dataset end-to-end apply run is **not** a bench test — the run takes 35–55 minutes and
+would sit in the CI of the stage 7; its numbers are the measured facts of the stage
+report and of design/07, while the properties of the pipeline stay pinned by the
+fixtures of the tasks 5.1–5.3 plus the MIXED-row test of the audit (`1e95ca0`).
+
+- **The ordinary build** — `mvn -o -B clean verify -Dmaven.repo.local=<repo>`:
+  521 tests, 0 failures — the synthetic pins of the pipeline
+  (`KnownMatchApplyTest` 15, `KnownMatchSplitTest` 13, `KnownMatchMappingTest` 8,
+  `RenameOraclesBoundaryTest` 6, `EntryJarWriterTest` 5) and the runnable README
+  example of the task 5.4 inside `DocumentationTest`; the 16 skipped are the bench
+  group without `-Dbench.dataset`.
+- **The fixture acceptance** — `mvn -o -B clean verify -Pr8-fixtures,dex2jar
+  -Ddex2jar.home=/tmp/classfile-match/tools/dex-tools-v2.4 -Dmaven.repo.local=<repo>`:
+  538 tests, 0 failures — the apply acceptance
+  (`KnownMatchApplyAcceptanceTest` 3), the split acceptance
+  (`KnownMatchSplitAcceptanceTest` 3), the match gates on the three profiles
+  (`KnownMatchAcceptanceTest` 4) and `FingerprintSurvivalTest` (2) — the numbers in
+  design/07.
+- **The bench pins of the stages 1–4** — `mvn -o -B clean test -Dbench.dataset=…
+  -Dtest='KnownIndexBenchTest,MatchEvaluationBenchTest,MappingFileBenchTest,MatchTruthBenchTest,KnownMatchBenchTest,KnownMatchExtendedBaseBenchTest'`:
+  14 tests, 0 failures, 0 skipped.
+- **The dataset end-to-end CLI run** — the command of the section above; the run of
+  2026-12-14: exit 0, `RESULT: OK`, `requested 724, applied 599, refused 5`, `unchanged
+  120 already named`, not a single post-check line, the mapping out of 599 lines with
+  20 `$$twin` lines, `split: library 642 entries / 642 classes, rest 3379 entries /
+  3327 classes`, wall 55:09.87 at the peak resident ≈ 25.7 GiB. The heap of 26 GB is
+  the configuration of the successful runs — 24 GB dies OOM inside the post-check; a
+  run of an hour must not live in a background shell of the agent (use `setsid` and a
+  completion marker).
+
 ## The end-to-end apply run of the dataset (stage 5)
 
 The full pipeline of the stage on the bench dataset — match, rename, mapping out and

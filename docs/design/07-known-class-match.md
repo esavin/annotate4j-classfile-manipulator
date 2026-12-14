@@ -1692,4 +1692,58 @@ functions/07): the verdicts of the part in the fixed order `LIBRARY, APP, MIXED,
 UNKNOWN, LIKELY_LIBRARY`, only the non-zero counts, keyed by the input rows the same
 way the parts are keyed. The existing lines of 5.1/5.2 do not move.
 
+## The acceptance of the stage 5 (task 5.5)
+
+The numbers of the stage are taken, not assigned; the first run publishes what it
+measures. The owner's reading of the acceptance, taken on 2026-12-14: the dataset
+end-to-end apply run is **not** pinned by a bench test — the run takes 35–55 minutes
+and would put a 45+ minute bench behind every verification and into the CI of the
+stage 7. Instead the acceptance takes **one real CLI run of the full pipeline** (match,
+`--rename`, `--mapping-out` and `--split` in one command line, the recipe in
+functions/07) with its logs and numbers recorded here, while the properties of the
+pipeline — the oracles, the sibling publication, the mapping read back by the
+independent consumer, the part policy — are pinned by the fixture tests the tasks
+5.1–5.3 already delivered, and the acceptance audit closes the one corner the fixtures
+did not hold (the MIXED row, the commit `1e95ca0`). The hard gates of the plan section
+6 hold as they stand in every run of the stage: false `LIBRARY` on application truth at
+most 1% **without a waiver**, wrong-kind names never; nothing was softened.
+
+### The fixtures (group `r8-fixtures`, 12 tests, all green over `RENAME_ONLY`)
+
+| тест | что закреплено |
+|---|---|
+| `KnownMatchApplyAcceptanceTest` (3) | match → `--rename` end to end: exit 0, the destination published, the staging gone; every applied name an exact primary original of the truth; the renamed + already-named rows of the apply report equal the full rows of the match report (8 renamed + 2 R8-kept names = 10); the written jar holds every applied name and stays green under `staleTypes`, `referencesOutside`, `redumpDifferences` and the strict `newViolations` |
+| `KnownMatchSplitAcceptanceTest` (3) | match → rename → `--mapping-out` → `--split` in one command line; the mapping read back by `MappingFile.parse` (one PURE category per applied class, the parse class count equal to the applied count, dotted lines with the colon); the parts by the verdicts — the fixture application decides no LIBRARY verdicts, so `library.jar` is the written empty jar and `rest.jar` holds every class under its applied path with the renamed bytes |
+| `KnownMatchAcceptanceTest` (4) | the match gates on the three profiles stand (RENAME_ONLY 11 of 11 decided, 0 false, 0 wrong-kind, 10 full / 10 exact; SHRINK_ONLY 10 of 10; OPTIMIZE 3 of 6) — the pins of the stages 3–4 |
+| `FingerprintSurvivalTest` (2) | the fingerprints survive the renaming (the pin of the stages 1–2) |
+
+The ordinary build holds the same contour synthetically: `KnownMatchApplyTest` (15),
+`KnownMatchSplitTest` (13), `KnownMatchMappingTest` (8), `RenameOraclesBoundaryTest`
+(6), `EntryJarWriterTest` (5) and the runnable example of the task 5.4 inside
+`DocumentationTest`.
+
+### The dataset, the full pipeline in one command line (CLI, not a test)
+
+`java -Xmx26g … KnownMatch --known known/lib --known-app app-classes.jar --mapping
+mapping.txt --expect-mapping --report match-report.tsv --rename out.jar --mapping-out
+applied-mapping.txt --split split-parts/ obf-release.jar` over `fresh-2026-12-12`
+(2026-12-14): **exit 0, `RESULT: OK`**, wall 55:09.87, peak resident 26 968 524 KB
+(≈ 25.7 GiB).
+
+| line | measured |
+|---|---|
+| match (the pins of the stages 3–4 unmoved) | recall LIBRARY 641 of 3332 = 19.2% (excluding wave2 641); false LIBRARY on APP truth 1 (0.1%) of 637; wrong other-kind 0; full 619 / exact primary 606 (97.8%); anchors 704 (120/622/694/701/703/704); twins 20 classes in 6 groups; verdicts LIBRARY 642, APP 143, MIXED 54, UNKNOWN 3130, LIKELY_LIBRARY 0; `wave2: off` |
+| rename | `requested 724, applied 599, refused 5` (`E-ACCESS-BROKEN 5`), `unchanged 120 already named`; `write` + `publish` of the 4.2 MB `out.jar`; not a single post-check line (the strict criterion with the names normalized on the boundaries — the precedent of the false difference is in the strict-criterion bullet and in the RenameOracles section) |
+| mapping out | 599 lines exactly, the direction `restored -> obfuscated:`, dotted, no header and no date; 20 twin lines with `$$twin` (the spot check `…TextFieldSelectionManager$updateClipboardEntry$1$$twin1 -> lo2:`) |
+| split | `library 642 entries / 642 classes, rest 3379 entries / 3327 classes` (642 + 3327 = 3969 — every class of the input); verdicts `library LIBRARY 642; rest APP 143 MIXED 54 UNKNOWN 3130`; `library.jar` 783 KB, `rest.jar` 3.4 MB |
+| signatures | none in either part (the input holds none either) |
+| placement | the applied class sits in `library.jar` under its new name (`androidx/core/view/WindowInsetsCompat.class`, no `a13.class`); the twins follow the verdict of their band (the reading 3): 14 LIBRARY-band twins in `library.jar` under `…$$twin<N>`, 6 APP-band twins in `rest.jar` — 14 + 6 = 20 |
+
+The heap of the apply phase: `-Xmx26g` is the configuration of three successful runs
+(peak resident 25.7–27.7 GiB); `-Xmx24g` dies OOM inside the post-check — the check
+holds the input space, the renamed copy and both link snapshots at once (the
+`Renamer.Rehearsal` cost of every `check()`, the known limitation). Long (~1 hour) runs
+must not live in the background shells of the agent — a detached `setsid` process with
+a completion marker survives the session.
+
 *Last updated: 2026-12-14*
