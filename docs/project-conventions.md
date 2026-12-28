@@ -9,17 +9,17 @@
 - **Default branch:** master
 - **Language:** Java
 - **Layout:** single-module Maven jar `pom.xml`
-  (`annotate4j:annotate4j-classfile-manipulator:1.0`, `maven.compiler.release` `21`), no
+  (`io.github.esavin:annotate4j-classfile-manipulator:1.0`, `maven.compiler.release` `21`), no
   nested modules.
 - **Sibling dependencies:**
-  - `annotate4j-core` (`annotate4j:annotate4j-core:1.0`,
+  - `annotate4j-core` (`io.github.esavin:annotate4j-core:1.0`,
     [esavin/annotate4j-core](https://github.com/esavin/annotate4j-core)) — the annotation-driven
     binary loader/dumper and `MemberCache`, brought in transitively through the model;
-  - `annotate4j-classfile` (`annotate4j:annotate4j-classfile:1.0`,
+  - `annotate4j-classfile` (`io.github.esavin:annotate4j-classfile:1.0`,
     [esavin/annotate4j-classfile](https://github.com/esavin/annotate4j-classfile)) — the
     class file model (`ClassFileDescriptor`, `structure`, `loader`, `dump`, `version`,
     `validation`, `utils`, `ImageSweep`), a compile-scope dependency;
-  - `annotate4j-classfile-testkit` (`annotate4j:annotate4j-classfile-testkit:1.0`, nested
+  - `annotate4j-classfile-testkit` (`io.github.esavin:annotate4j-classfile-testkit:1.0`, nested
     `testkit/` project of `annotate4j-classfile`) plus the seven corpus jars of Maven
     Central — test-scope dependencies only.
   None of the four artifacts is published to a remote Maven repository yet: they are
@@ -35,7 +35,7 @@
   renaming program sources under `src/test/resources/rename`, the tests of the optional
   `jdk24-differential` profile under `src/test/java-jdk24`, the R8 fixture sources and
   suites of the known-class match under `src/test/java-r8`; `.java` files).
-- **Build:** Maven (`pom.xml`), jar `annotate4j:annotate4j-classfile-manipulator:1.0`;
+- **Build:** Maven (`pom.xml`), jar `io.github.esavin:annotate4j-classfile-manipulator:1.0`;
   tests use TestNG `7.9.0` and `maven-surefire-plugin` `3.2.5` (`parallel=classes`,
   `threadCount=4`). Code under `src/main/java` and `src/test/java` compiles with
   `--release 21`; an API of JDK 24+ (`java.lang.classfile`) belongs to the

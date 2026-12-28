@@ -4,9 +4,9 @@ The class file manipulation layer of annotate4j: a class space and jar writer, a
 reference linker, a constant pool editor, a renaming mechanism and the `RenameSweep`
 acceptance tool, built over the object model of `annotate4j-classfile`.
 
-- **Artifact:** `annotate4j:annotate4j-classfile-manipulator:1.0` (Maven jar, Java 21)
+- **Artifact:** `io.github.esavin:annotate4j-classfile-manipulator:1.0` (Maven jar, Java 21)
 - **Packages:** `annotate4j.classfile.manipulator.{space,link,pool,rename,worker,handler,match}`
-- **Documentation map:** [docs/README.md](docs/README.md)
+- **Documentation map:** [docs/PROJECT.md](docs/PROJECT.md)
 
 The model itself — one annotated object model for class file versions 48.0–69.0 and
 preview, the byte-exact loader/dumper pair, the instruction layer, the 22-rule validator
@@ -21,19 +21,19 @@ is shared between the two jars.
   `JarWriteReport`): loads jars (multi-release included), directories and single class
   files, and writes them back entry by entry, keeping untouched entries byte for byte
   and dropping invalidated signature files. See
-  [Class Space and Jar Writing](docs/functions/04-class-space-and-jar-writing.md).
+  [Class Space and Jar Writing](docs/functions/space-manipulator/01-space-loading-and-sources.md).
 - **`annotate4j.classfile.manipulator.link`** — the reference linker (`Linker`,
   `SiteTable`, `FileSites`, `Resolver`, `UsageIndex`, `LinkSnapshot`): finds every place
   a class or member name is written, resolves references by §5.4.3 of the JVM
   specification in every runtime view of a multi-release jar, and records the state of
-  every reference. See [Reference Linker](docs/design/04-reference-linker.md).
+  every reference. See [Reference Linker](docs/design/link-manipulator/01-linker-architecture.md).
 - **`annotate4j.classfile.manipulator.pool`** — the constant pool editor (`PoolEditor`):
   changes or adds pool entries without moving an index or rewriting a byte of `code[]`,
-  with an all-or-nothing undo log. See [Pool Editor](docs/design/05-pool-editor.md).
+  with an all-or-nothing undo log. See [Pool Editor](docs/functions/handler-pool-support/05-pool-editor.md).
 - **`annotate4j.classfile.manipulator.rename`** — the renaming mechanism (`Renamer`,
   `EditPlan`, `Rehearsal`, `RenameOracles`): renames classes, packages, fields, methods,
   override/selection families and record components consistently over the whole set, or
-  refuses with a coded report. See [Renaming](docs/functions/06-renaming.md).
+  refuses with a coded report. See [Renaming](docs/functions/rename-manipulator/04-edit-plan-and-pool-rewriting.md).
 - **`annotate4j.classfile.manipulator.handler`** — the command line tools: `RenameSweep`
   (the acceptance sweep over jars), `KnownMatch` (the known-class match, below) and the
   older `ClassHandler`, `JarHandler` and `StubGenerator`.
@@ -47,7 +47,7 @@ is shared between the two jars.
   relational passes over `ContributorRules`), `MatchOptions`, `MatchReport`,
   `MatchProblem`, `MatchResult`, `MatchTruth`, `MatchEvaluation` and `MappingFile`
   (the reader of the R8 mapping format). See
-  [Known-Class Match](docs/functions/07-known-class-match.md).
+  [Known-Class Match](docs/functions/match-manipulator/04-matching-passes.md).
 
 ## Dependencies and local build order
 
@@ -55,10 +55,10 @@ is shared between the two jars.
 scope, on the shared fixtures of the model:
 
 1. [annotate4j-core](https://github.com/esavin/annotate4j-core)
-   (`annotate4j:annotate4j-core:1.0`) — transitive through the model;
+   (`io.github.esavin:annotate4j-core:1.0`) — transitive through the model;
 2. [annotate4j-classfile](https://github.com/esavin/annotate4j-classfile)
-   (`annotate4j:annotate4j-classfile:1.0`) — compile scope;
-3. `annotate4j-classfile-testkit` (`annotate4j:annotate4j-classfile-testkit:1.0`, built
+   (`io.github.esavin:annotate4j-classfile:1.0`) — compile scope;
+3. `annotate4j-classfile-testkit` (`io.github.esavin:annotate4j-classfile-testkit:1.0`, built
    from `testkit/` of `annotate4j-classfile`) plus the seven test-scoped Maven Central
    corpus jars (`lucene-core 2.9.4`, `guava r07`, `jsr305 3.0.2`, `commons-lang3 3.4`,
    `kotlin-stdlib 1.0.7`, `jackson-core 2.18.3`, `snakeyaml 2.3`) — test scope.
@@ -188,7 +188,7 @@ bound by the binary name of its class, a serialized stream and a `META-INF/servi
 file name their classes and fields, the manifest names its main class, `@kotlin.Metadata`
 and `.kotlin_module` name the classes of a Kotlin module, the headers of OSGi and any
 other resource may name a class by a literal — all of it is reported with the codes of
-[Renaming](docs/functions/06-renaming.md) and none of it is rewritten. A lookup by name
+[Renaming](docs/functions/rename-manipulator.md) and none of it is rewritten. A lookup by name
 at run time — `Class.forName`, reflection, the launcher — finds what it looks for only
 under the new name. The package directives of a module descriptor (`exports`, `opens`,
 `ModulePackages`) are not rewritten (`W-MODULE-DESCRIPTOR`; the class references of a
@@ -233,7 +233,7 @@ it collects the seven corpus jars with `dependency:copy-dependencies`, runs
 `classes`, `members` and `families` with `--adapt-strings --expect-jars 7`, checks that
 `src/main/java` imports no `java.lang.classfile`, and then runs the `jdk24-differential`
 profile over the renamed outputs. See
-[Rename Sweep](docs/functions/05-rename-sweep.md).
+[Rename Sweep](docs/functions/handler-pool-support/04-rename-sweep.md).
 
 ## Recognizing the classes of an obfuscated jar
 
@@ -424,7 +424,7 @@ public class KnownMatchExample {
 The example is compiled and executed by the `DocumentationTest` of the repository, so
 it stays a runnable contract of the apply flags. The thresholds behind the verdict —
 which rows carry a name, what `full` means, what the wave adds — are documented in
-[Known-Class Match](docs/functions/07-known-class-match.md).
+[Known-Class Match](docs/functions/match-manipulator/04-matching-passes.md).
 
 The fixtures behind the matcher are R8-obfuscated: the profile `r8-fixtures` of
 `pom.xml` obfuscates built fixture sources with the pinned R8
@@ -435,7 +435,7 @@ offline; `-Dr8.version=` switches to the second pinned version) and adds the tes
 the ordinary suite together with that profile behind the two package-boundary guards on
 every push and pull request. The bench dataset, the truth model and the measured
 shares of the matcher are described in
-[Known-Class Match — Bench, Truth and Evaluation](docs/design/07-known-class-match.md).
+[Known-Class Match — Bench, Truth and Evaluation](docs/design/match-manipulator/01-match-pipeline.md).
 
 ## Building and testing
 
@@ -463,13 +463,13 @@ prefetch of the pinned R8 for offline runs is described in the comment of `pom.x
 
 ## Documentation
 
-The project documentation map lives in [docs/](docs/README.md):
+The project documentation map lives in [docs/PROJECT.md](docs/PROJECT.md):
 
-- [Class Space and Jar Writing](docs/functions/04-class-space-and-jar-writing.md) — load jars, directories and class files into one space and write them back
-- [Rename Sweep](docs/functions/05-rename-sweep.md) — the command line acceptance run over jars
-- [Renaming](docs/functions/06-renaming.md) — classes, packages, members, families and record components, with the report codes and limits
-- [Known-Class Match](docs/functions/07-known-class-match.md) — the `KnownMatch` command line: the known bases, the report TSV, the `RESULT:` summary and the apply flags
-- Technical design documents — in [docs/design/](docs/design/): [Test Corpus](docs/design/02-test-corpus.md), [Class Space and Jar Writer](docs/design/03-class-space-and-jar-writer.md), [Reference Linker](docs/design/04-reference-linker.md), [Pool Editor](docs/design/05-pool-editor.md), [Renaming](docs/design/06-renaming.md) and [Known-Class Match — Bench, Truth and Evaluation](docs/design/07-known-class-match.md)
+- [Class Space and Jar Writing](docs/functions/space-manipulator/01-space-loading-and-sources.md) — load jars, directories and class files into one space and write them back
+- [Rename Sweep](docs/functions/handler-pool-support/04-rename-sweep.md) — the command line acceptance run over jars
+- [Renaming](docs/functions/rename-manipulator.md) — classes, packages, members, families and record components, with the report codes and limits
+- [Known-Class Match](docs/functions/match-manipulator/04-matching-passes.md) — the `KnownMatch` command line: the known bases, the report TSV, the `RESULT:` summary and the apply flags
+- Technical design documents — in [docs/design/](docs/design/match-manipulator.md): [Test Corpus](docs/design/test-corpus.md), [Class Space and Jar Writer](docs/design/space-manipulator/01-space-architecture.md), [Reference Linker](docs/design/link-manipulator/01-linker-architecture.md), [Pool Editor](docs/design/handler-pool-support.md), [Renaming](docs/design/rename-manipulator.md) and [Known-Class Match — Truth and Evaluation](docs/design/match-manipulator/01-match-pipeline.md)
 
 The documentation is maintained together with the code: if your change adds or alters a
 capability, update the docs in the same commit — see

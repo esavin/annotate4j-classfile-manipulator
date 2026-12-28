@@ -31,14 +31,15 @@ import java.util.stream.Stream;
  * rule table check of the model is omitted here because the validator and its 22 rules
  * live in annotate4j-classfile.
  * <ul>
- * <li>(a) the docs root holds exactly the declared entries, and the documents of
- * {@code functions/} and {@code design/} are named {@code <number>-<name>.md} with unique
- * numbers;</li>
+ * <li>(a) the docs root holds exactly the declared entries, and the module layout of
+ * {@code functions/} and {@code design/} is well formed: module indexes
+ * {@code <module>.md} next to module directories {@code <module>/} whose documents are
+ * named {@code <number>-<name>.md} with unique numbers;</li>
  * <li>(b) every relative link of the root {@code README.md} and of every document under
  * {@code docs/} resolves;</li>
  * <li>(c) every cited {@code src/...} path exists in the tree;</li>
- * <li>(d) every document of {@code functions/} and {@code design/} is linked from
- * {@code docs/README.md}, and the hub keeps its two navigation sections;</li>
+ * <li>(d) the hub {@code docs/PROJECT.md} keeps its two navigation sections and links
+ * every module index, and every module index links each document of its module;</li>
  * <li>(e) every fenced {@code java} block that declares a {@code public class}, in the root
  * {@code README.md} and in {@code docs/functions/}, compiles against the current API and
  * runs its {@code main}.</li>
@@ -50,10 +51,14 @@ public class DocumentationTest {
 
     /** What the docs root may hold: nothing else belongs there. */
     private static final Set<String> DOCS_ROOT_ENTRIES =
-            Set.of("README.md", "update-documents.md", "project-conventions.md", "functions", "design");
+            Set.of("README.md", "PROJECT.md", "update-documents.md", "maintaining.md",
+                    "project-conventions.md", "functions", "design");
 
-    /** {@code 04-class-space-and-jar-writing.md}: a number, a hyphen, lower-case words. */
+    /** {@code 01-annotated-binary-loader.md}: a number, a hyphen, lower-case words. */
     private static final Pattern DOC_NAME = Pattern.compile("\\d+-[a-z0-9]+(?:-[a-z0-9]+)*\\.md");
+
+    /** {@code space-manipulator.md}: a module index, lower-case words, no number. */
+    private static final Pattern MODULE_NAME = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*\\.md");
 
     /** A markdown link; an image ({@code ![...]}) is not a navigation link. */
     private static final Pattern LINK = Pattern.compile("(?!!)\\[[^]]*]\\(\\s*([^)\\s]+)\\s*(?:\"[^\"]*\")?\\s*\\)");
@@ -65,35 +70,59 @@ public class DocumentationTest {
 
     private static final Pattern PUBLIC_CLASS = Pattern.compile("public\\s+(?:final\\s+)?class\\s+(\\w+)");
 
-    private static final String HUB = "docs/README.md";
+    private static final String HUB = "docs/PROJECT.md";
 
     @Test
     public void testTheDocsRootHoldsExactlyTheDeclaredEntries() throws IOException {
         Path docs = basedir().resolve("docs");
-        Assert.assertTrue(Files.isDirectory(docs), "the documentation skeleton of plan task 1.0 is missing: " + docs
+        Assert.assertTrue(Files.isDirectory(docs), "the documentation skeleton is missing: " + docs
                 + " does not exist");
         Set<String> root = new TreeSet<>();
         try (Stream<Path> children = Files.list(docs)) {
-            children.forEach(child -> root.add(child.getFileName().toString()));
+            children.forEach(child -> {
+                if (!child.getFileName().toString().startsWith(".")) {
+                    root.add(child.getFileName().toString());
+                }
+            });
         }
         Assert.assertEquals(root, DOCS_ROOT_ENTRIES, "the docs root must hold exactly " + DOCS_ROOT_ENTRIES + ": " + docs);
 
         for (String directory : List.of("functions", "design")) {
-            Set<Integer> numbers = new TreeSet<>();
-            List<Path> documents;
+            List<Path> entries;
             try (Stream<Path> children = Files.list(docs.resolve(directory))) {
-                documents = children.sorted().toList();
+                entries = children.sorted().toList();
             }
-            Assert.assertFalse(documents.isEmpty(), "docs/" + directory + " holds no document");
-            for (Path document : documents) {
-                String name = document.getFileName().toString();
-                Assert.assertTrue(Files.isRegularFile(document),
-                        "docs/" + directory + " holds documents only, no subfolder: " + name);
-                Assert.assertTrue(DOC_NAME.matcher(name).matches(),
-                        "the name of docs/" + directory + "/" + name + " must be <number>-<name>.md, lower-case words");
-                int number = Integer.parseInt(name.substring(0, name.indexOf('-')));
-                Assert.assertTrue(numbers.add(number),
-                        "the number " + number + " is used twice in docs/" + directory + ": " + name);
+            Assert.assertFalse(entries.isEmpty(), "docs/" + directory + " holds no document");
+            for (Path entry : entries) {
+                String name = entry.getFileName().toString();
+                if (Files.isDirectory(entry)) {
+                    Assert.assertTrue(MODULE_NAME.matcher(name + ".md").matches(),
+                            "the module directory docs/" + directory + "/" + name + " must be named <module>, lower-case words");
+                    Path index = docs.resolve(directory).resolve(name + ".md");
+                    Assert.assertTrue(Files.isRegularFile(index),
+                            "the module docs/" + directory + "/" + name + " has no index next to it: " + shown(index));
+                    Set<Integer> numbers = new TreeSet<>();
+                    List<Path> leaves;
+                    try (Stream<Path> children = Files.list(entry)) {
+                        leaves = children.sorted().toList();
+                    }
+                    Assert.assertFalse(leaves.isEmpty(),
+                            "the module directory docs/" + directory + "/" + name + " holds no document");
+                    for (Path leaf : leaves) {
+                        String leafName = leaf.getFileName().toString();
+                        Assert.assertTrue(Files.isRegularFile(leaf),
+                                "docs/" + directory + "/" + name + " holds documents only, no subfolder: " + leafName);
+                        Assert.assertTrue(DOC_NAME.matcher(leafName).matches(),
+                                "the name of docs/" + directory + "/" + name + "/" + leafName
+                                        + " must be <number>-<name>.md, lower-case words");
+                        int number = Integer.parseInt(leafName.substring(0, leafName.indexOf('-')));
+                        Assert.assertTrue(numbers.add(number),
+                                "the number " + number + " is used twice in docs/" + directory + "/" + name + ": " + leafName);
+                    }
+                } else {
+                    Assert.assertTrue(MODULE_NAME.matcher(name).matches(),
+                            "the name of docs/" + directory + "/" + name + " must be <module>.md, lower-case words");
+                }
             }
         }
     }
@@ -140,7 +169,7 @@ public class DocumentationTest {
     @Test
     public void testEveryDocumentIsLinkedFromTheHub() throws IOException {
         Path docs = basedir().resolve("docs");
-        Path hubDocument = docs.resolve("README.md");
+        Path hubDocument = docs.resolve("PROJECT.md");
         Assert.assertTrue(Files.isRegularFile(hubDocument),
                 "the navigation hub of the documentation is missing: " + shown(hubDocument));
         String hub = read(hubDocument);
@@ -158,9 +187,34 @@ public class DocumentationTest {
         }
         for (String directory : List.of("functions", "design")) {
             try (Stream<Path> children = Files.list(docs.resolve(directory))) {
-                for (Path document : children.sorted().toList()) {
-                    Assert.assertTrue(linked.contains(document.getFileName().toString()),
-                            HUB + " must link the document docs/" + directory + "/" + document.getFileName());
+                for (Path entry : children.sorted().toList()) {
+                    String name = entry.getFileName().toString();
+                    if (Files.isDirectory(entry)) {
+                        Path index = docs.resolve(directory).resolve(name + ".md");
+                        Assert.assertTrue(Files.isRegularFile(index),
+                                "the module docs/" + directory + "/" + name + " has no index next to it: " + shown(index));
+                        Assert.assertTrue(linked.contains(name + ".md"),
+                                HUB + " must link the module index docs/" + directory + "/" + name + ".md");
+                        Set<String> indexLinked = new TreeSet<>();
+                        Matcher indexMatcher = LINK.matcher(read(index));
+                        while (indexMatcher.find()) {
+                            String target = indexMatcher.group(1);
+                            if (!target.startsWith("http://") && !target.startsWith("https://")) {
+                                indexLinked.add(index.getParent().resolve(target).normalize()
+                                        .getFileName().toString());
+                            }
+                        }
+                        try (Stream<Path> leaves = Files.list(entry)) {
+                            for (Path leaf : leaves.sorted().toList()) {
+                                Assert.assertTrue(indexLinked.contains(leaf.getFileName().toString()),
+                                        shown(index) + " must link its document " + directory + "/" + name + "/"
+                                                + leaf.getFileName());
+                            }
+                        }
+                    } else {
+                        Assert.assertTrue(linked.contains(name),
+                                HUB + " must link the document docs/" + directory + "/" + name);
+                    }
                 }
             }
         }
@@ -170,8 +224,11 @@ public class DocumentationTest {
     public void testJavaExamplesCompileAndRunAgainstTheCurrentApi() throws Exception {
         List<Path> documents = new ArrayList<>();
         documents.add(basedir().resolve("README.md"));
-        try (Stream<Path> functions = Files.list(basedir().resolve("docs").resolve("functions"))) {
-            documents.addAll(functions.filter(Files::isRegularFile).sorted().toList());
+        Path functions = basedir().resolve("docs").resolve("functions");
+        try (Stream<Path> files = Files.walk(functions)) {
+            files.filter(Files::isRegularFile)
+                    .filter(path -> !path.getFileName().toString().startsWith("."))
+                    .sorted().forEach(documents::add);
         }
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         Assert.assertNotNull(compiler, "the documentation test needs a JDK (javax.tools.JavaCompiler)");
@@ -208,7 +265,9 @@ public class DocumentationTest {
         List<Path> documents = new ArrayList<>();
         documents.add(basedir().resolve("README.md"));
         try (Stream<Path> files = Files.walk(docs)) {
-            files.filter(Files::isRegularFile).sorted().forEach(documents::add);
+            files.filter(Files::isRegularFile)
+                    .filter(path -> !path.getFileName().toString().startsWith("."))
+                    .sorted().forEach(documents::add);
         }
         return documents;
     }
