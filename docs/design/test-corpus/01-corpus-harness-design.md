@@ -19,9 +19,9 @@ suite both fast and meaningful.
 
 ```xml
 <dependency>
-    <groupId>annotate4j</groupId>
+    <groupId>io.github.esavin</groupId>
     <artifactId>annotate4j-classfile-testkit</artifactId>
-    <version>1.0</version>
+    <version>1.0.0</version>
     <scope>test</scope>
 </dependency>
 ```

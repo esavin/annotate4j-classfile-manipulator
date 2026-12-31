@@ -4,21 +4,55 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>annotate4j</groupId>
+    <groupId>io.github.esavin</groupId>
     <artifactId>annotate4j-classfile-manipulator</artifactId>
-    <version>1.0</version>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
+
+    <name>annotate4j-classfile-manipulator</name>
+    <description>The class file manipulation layer of annotate4j: a class space
+        and jar writer, a reference linker, a constant pool editor, a renaming
+        mechanism and the known-class match, built over the object model of
+        annotate4j-classfile.</description>
+    <url>https://github.com/esavin/annotate4j-classfile-manipulator</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <!-- The developer information is a Maven Central requirement (as are name,
+         description, url, licenses and scm). -->
+    <developers>
+        <developer>
+            <id>esavin</id>
+            <name>Eugene Savin</name>
+            <email>eugene.savin@gmail.com</email>
+            <url>https://github.com/esavin</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/esavin/annotate4j-classfile-manipulator.git</connection>
+        <developerConnection>scm:git:https://github.com/esavin/annotate4j-classfile-manipulator.git</developerConnection>
+        <url>https://github.com/esavin/annotate4j-classfile-manipulator</url>
+    </scm>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Byte-reproducible archives (the same rule as annotate4j-core issue 34). -->
+        <project.build.outputTimestamp>2026-12-16T00:00:00Z</project.build.outputTimestamp>
     </properties>
 
     <dependencies>
         <dependency>
-            <groupId>annotate4j</groupId>
+            <groupId>io.github.esavin</groupId>
             <artifactId>annotate4j-classfile</artifactId>
-            <version>1.0</version>
+            <version>1.0.0</version>
         </dependency>
 
         <dependency>
@@ -36,9 +70,9 @@
             annotate4j-classfile).
         -->
         <dependency>
-            <groupId>annotate4j</groupId>
+            <groupId>io.github.esavin</groupId>
             <artifactId>annotate4j-classfile-testkit</artifactId>
-            <version>1.0</version>
+            <version>1.0.0</version>
             <scope>test</scope>
         </dependency>
 
@@ -110,7 +144,73 @@
     </dependencies>
 
     <build>
+        <!-- Package the root LICENSE and NOTICE files into META-INF/ of the JAR
+             (the same rule as annotate4j-core issue 32). -->
+        <resources>
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>NOTICE</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.5.1</version>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <!-- No module-info yet; the automatic module name gives
+                                 JPMS users a stable name until then. -->
+                            <Automatic-Module-Name>annotate4j.classfile.manipulator</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <!-- The sources jar is a Maven Central requirement; attached at
+                 package, so every build validates it. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-source-plugin</artifactId>
+                <version>3.4.0</version>
+                <executions>
+                    <execution>
+                        <id>attach-sources</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar-no-fork</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- The javadoc jar is a Maven Central requirement; attached at
+                 package, so every build keeps it green. The doclint level is
+                 the one of annotate4j-core (issue 31): all strict checks,
+                 except the 'missing' category. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <version>3.11.2</version>
+                <configuration>
+                    <additionalOptions>
+                        <additionalOption>-Xdoclint:all,-missing</additionalOption>
+                    </additionalOptions>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>attach-javadocs</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
@@ -312,6 +412,47 @@
                                 </configuration>
                             </execution>
                         </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!--
+            The Maven Central publication profile, identical to the one of
+            annotate4j-core and annotate4j-classfile (activating it is part of the
+            release workflow, `mvn -Pcentral deploy`): the GPG signature of every
+            attached artifact (jar, sources jar, javadoc jar and the pom itself) and
+            the upload to the Sonatype Central Portal. Kept out of the ordinary build
+            so `mvn verify` never demands a signing key, and `mvn install` never
+            touches a remote repository.
+        -->
+        <profile>
+            <id>central</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.8</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                            <waitUntil>validated</waitUntil>
+                        </configuration>
                     </plugin>
                 </plugins>
             </build>

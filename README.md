@@ -216,7 +216,7 @@ or 2 (a bad command line). What a renaming refuses is diagnosed with its code an
 it is, so the counters add up: `candidates = renamed + diagnosed rejected`.
 
 Because `target/classes` holds only `annotate4j.classfile.manipulator.*`, the classpath
-must include both `annotate4j-core-1.0.jar` and `annotate4j-classfile-1.0.jar` (from the
+must include both `annotate4j-core-1.0.0.jar` and `annotate4j-classfile-1.0.0.jar` (from the
 local Maven repository, or `target/classes` of the model checkout):
 
 ```

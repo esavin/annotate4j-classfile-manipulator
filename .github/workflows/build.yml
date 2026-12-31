@@ -22,9 +22,11 @@ jobs:
       JDK17_HOME: /usr/lib/jvm/java-17-openjdk-amd64
     steps:
       # annotate4j-classfile-manipulator depends on annotate4j-classfile and, through
-      # it, on annotate4j-core. None of the three is published to a remote repository:
-      # check them out as sibling directories and install the dependency chain into
-      # the local Maven repository before building the manipulator.
+      # it, on annotate4j-core. The three have independent release cycles (Maven
+      # Central under the io.github.esavin group): check them out as sibling
+      # directories and install the dependency chain into the local Maven
+      # repository before building the manipulator, so the build exercises the
+      # exact current state of the dependencies.
       - name: Checkout annotate4j-core
         uses: actions/checkout@v6
         with:
@@ -134,7 +136,7 @@ jobs:
         run: mvn -f testkit/pom.xml -B install
 
       # target/classes holds the manipulator classes; the model classes come from the
-      # installed annotate4j-classfile-1.0.jar on the java -cp of the sweeps below.
+      # installed annotate4j-classfile-1.0.0.jar on the java -cp of the sweeps below.
       - name: Package annotate4j-classfile-manipulator
         working-directory: annotate4j-classfile-manipulator
         run: mvn -B -q -DskipTests package
@@ -166,7 +168,7 @@ jobs:
         working-directory: annotate4j-classfile-manipulator
         run: |
           set -o pipefail
-          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/annotate4j/annotate4j-core/1.0/annotate4j-core-1.0.jar:$HOME/.m2/repository/annotate4j/annotate4j-classfile/1.0/annotate4j-classfile-1.0.jar \
+          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/io/github/esavin/annotate4j-core/1.0.0/annotate4j-core-1.0.0.jar:$HOME/.m2/repository/io/github/esavin/annotate4j-classfile/1.0.0/annotate4j-classfile-1.0.0.jar \
             annotate4j.classfile.manipulator.handler.RenameSweep classes --adapt-strings \
             --save-failures sweep-failures/classes --expect-jars 7 corpus-jars | tee sweep-classes.log
 
@@ -174,7 +176,7 @@ jobs:
         working-directory: annotate4j-classfile-manipulator
         run: |
           set -o pipefail
-          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/annotate4j/annotate4j-core/1.0/annotate4j-core-1.0.jar:$HOME/.m2/repository/annotate4j/annotate4j-classfile/1.0/annotate4j-classfile-1.0.jar \
+          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/io/github/esavin/annotate4j-core/1.0.0/annotate4j-core-1.0.0.jar:$HOME/.m2/repository/io/github/esavin/annotate4j-classfile/1.0.0/annotate4j-classfile-1.0.0.jar \
             annotate4j.classfile.manipulator.handler.RenameSweep members --adapt-strings \
             --save-failures sweep-failures/members --expect-jars 7 corpus-jars | tee sweep-members.log
 
@@ -182,7 +184,7 @@ jobs:
         working-directory: annotate4j-classfile-manipulator
         run: |
           set -o pipefail
-          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/annotate4j/annotate4j-core/1.0/annotate4j-core-1.0.jar:$HOME/.m2/repository/annotate4j/annotate4j-classfile/1.0/annotate4j-classfile-1.0.jar \
+          java -Xss16m -Xmx4g -cp target/classes:$HOME/.m2/repository/io/github/esavin/annotate4j-core/1.0.0/annotate4j-core-1.0.0.jar:$HOME/.m2/repository/io/github/esavin/annotate4j-classfile/1.0.0/annotate4j-classfile-1.0.0.jar \
             annotate4j.classfile.manipulator.handler.RenameSweep families --adapt-strings \
             --save-failures sweep-failures/families --expect-jars 7 corpus-jars | tee sweep-families.log
 
